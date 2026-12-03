@@ -54,18 +54,49 @@
   <style>
     body { font-family: 'Tajawal', sans-serif; }
 
-    .live-badge {
+    .badge-live {
       display: inline-flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 0.35rem;
       background: rgba(239, 68, 68, 0.16);
-      color: #fca5a5;
+      color: #fecaca;
       border: 1px solid rgba(239, 68, 68, 0.55);
-      padding: 0.14rem 0.55rem;
+      padding: 0.18rem 0.6rem;
       border-radius: 999px;
       font-size: 0.7rem;
       font-weight: 800;
       animation: liveBlink 1.1s ease-in-out infinite;
+    }
+
+    .badge-ended {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      background: rgba(148, 163, 184, 0.18);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      padding: 0.18rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      animation: softBlink 1.6s ease-in-out infinite;
+    }
+
+    .badge-cancelled {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      background: rgba(245, 158, 11, 0.18);
+      color: #fde68a;
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      padding: 0.18rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      animation: liveBlink 1.2s ease-in-out infinite;
     }
 
     .live-dot {
@@ -76,19 +107,14 @@
       box-shadow: 0 0 8px #ef4444;
     }
 
-    .live-room-pill {
-      background: rgba(16, 185, 129, 0.2);
-      color: #6ee7b7;
-      border: 1px solid rgba(16, 185, 129, 0.45);
-      padding: 0.04rem 0.42rem;
-      border-radius: 999px;
-      font-size: 0.68rem;
-      font-weight: 800;
-    }
-
     @keyframes liveBlink {
       0%, 100% { opacity: 1; transform: scale(1); }
       50% { opacity: 0.42; transform: scale(0.98); }
+    }
+
+    @keyframes softBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
     }
   </style>
 </head>
@@ -134,7 +160,7 @@
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between gap-2">
         <div>
           <h2 class="text-sm font-extrabold text-white">الجدول التفاعلي — المرحلة الثانية A</h2>
-          <p class="text-[11px] text-slate-400">الوميض ورقم القاعة مرتبطان مباشرة بقاعدة البيانات</p>
+          <p class="text-[11px] text-slate-400">حالة الوميض والطابق ورقم القاعة مرتبطة بقاعدة البيانات</p>
         </div>
         <select id="dayFilter" onchange="renderSchedule()" class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-200 outline-none">
           <option value="ALL">كل الأيام</option>
@@ -156,7 +182,7 @@
           <h2 class="text-sm font-extrabold text-amber-300">دخول لوحة تحكم الممثل</h2>
           <span class="text-[11px] bg-slate-800 text-slate-300 px-2.5 py-0.5 rounded-full font-bold">محمي برمز PIN</span>
         </div>
-        <p class="text-xs text-slate-400">أدخل الرمز الخاص بالممثل للتحكم بالمحاضرة الجارية والوميض وإرسال الإشعارات.</p>
+        <p class="text-xs text-slate-400">أدخل الرمز الخاص بالممثل للتحكم بالمحاضرة والوميض والطابق وإرسال الإشعارات.</p>
         <input id="pinInput" type="password" inputmode="numeric" placeholder="أدخل رمز الممثل" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white outline-none" />
         <button onclick="verifyRepPin()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 py-2.5 rounded-xl text-xs font-extrabold">
           فتح لوحة الممثل
@@ -174,8 +200,40 @@
           </div>
 
           <div>
-            <label class="block text-xs text-slate-400 font-bold mb-1">اختر المحاضرة الجارية</label>
+            <label class="block text-xs text-slate-400 font-bold mb-1">اختر المحاضرة</label>
             <select id="slotSelect" onchange="onSlotChange()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none"></select>
+          </div>
+
+          <!-- اختيار حالة إشعار الوميض -->
+          <div>
+            <label class="block text-xs text-slate-400 font-bold mb-1.5">حالة إشعار الوميض</label>
+            <div class="grid grid-cols-3 gap-1.5" id="statusBtnGroup">
+              <button type="button" data-status="live" onclick="selectBlinkStatus('live')" class="st-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-rose-500/60 bg-rose-500/20 text-rose-200">
+                محاضرة جارية
+              </button>
+              <button type="button" data-status="ended" onclick="selectBlinkStatus('ended')" class="st-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-slate-700 bg-slate-950 text-slate-300">
+                انتهت المحاضرة
+              </button>
+              <button type="button" data-status="cancelled" onclick="selectBlinkStatus('cancelled')" class="st-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-slate-700 bg-slate-950 text-slate-300">
+                انلغت المحاضرة
+              </button>
+            </div>
+          </div>
+
+          <!-- اختيار الطابق (3 خانات) -->
+          <div>
+            <label class="block text-xs text-slate-400 font-bold mb-1.5">الطابق</label>
+            <div class="grid grid-cols-3 gap-1.5" id="floorBtnGroup">
+              <button type="button" data-floor="الطابق الاول" onclick="selectFloor('الطابق الاول')" class="fl-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-sky-500/60 bg-sky-500/20 text-sky-200">
+                الطابق الاول
+              </button>
+              <button type="button" data-floor="الطابق الثاني" onclick="selectFloor('الطابق الثاني')" class="fl-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-slate-700 bg-slate-950 text-slate-300">
+                الطابق الثاني
+              </button>
+              <button type="button" data-floor="الطابق الثالث" onclick="selectFloor('الطابق الثالث')" class="fl-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-slate-700 bg-slate-950 text-slate-300">
+                الطابق الثالث
+              </button>
+            </div>
           </div>
 
           <div class="grid grid-cols-2 gap-2.5">
@@ -203,14 +261,6 @@
               <label class="block text-xs text-slate-400 font-bold mb-1">اسم التدريسي</label>
               <input id="fLec" type="text" value="دكتور علي أحمد" oninput="updatePreviewAndMsg()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
             </div>
-          </div>
-
-          <div>
-            <label class="block text-xs text-slate-400 font-bold mb-1">حالة الوميض فوق اسم المحاضرة</label>
-            <select id="fLive" onchange="updatePreviewAndMsg()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none">
-              <option value="true" selected>مفعّل (ومض: المحاضرة جارية + رقم القاعة)</option>
-              <option value="false">متوقف</option>
-            </select>
           </div>
 
           <div class="grid grid-cols-2 gap-2.5">
@@ -293,7 +343,7 @@
   <script>
     const DOC_PATH_COLLECTION = "department_live";
     const DOC_PATH_ID = "stage2_a_control";
-    const LOCAL_KEY = "cs_stage2a_firebase_control_v1";
+    const LOCAL_KEY = "cs_stage2a_firebase_control_v2";
     const REP_PIN = "126354";
 
     let repUnlocked = sessionStorage.getItem("rep_unlocked_v1") === "1";
@@ -337,17 +387,20 @@
 
     let liveData = JSON.parse(localStorage.getItem(LOCAL_KEY) || "null") || {
       activeSlotId: 13,
-      isLive: true,
+      blinkStatus: "live",
+      floor: "الطابق الاول",
       room: "107",
       section: "A",
       department: "هندسة الحاسوب",
       subject: "معمارية الحاسوب",
       lecturer: "دكتور علي أحمد",
       startTime: "14:00",
-      message: "شعبة A متواجدة في قاعة رقم 107 في قسم هندسة الحاسوب.\nمحاضرة معمارية الحاسوب — دكتور علي أحمد.",
+      message: "شعبة A متواجدة في الطابق الاول قاعة رقم 107 في قسم هندسة الحاسوب.\nمحاضرة معمارية الحاسوب — دكتور علي أحمد.",
       alertCounter: 0
     };
 
+    let selectedStatus = liveData.blinkStatus || "live";
+    let selectedFloor = liveData.floor || "الطابق الاول";
     let seenAlertCounter = liveData.alertCounter || 0;
     let notified15Keys = new Set();
 
@@ -363,6 +416,40 @@
       setTimeout(connectFirebaseRealtime, 700);
       setInterval(check15MinWindow, 25000);
     });
+
+    function selectBlinkStatus(st) {
+      selectedStatus = st;
+      document.querySelectorAll(".st-btn").forEach((btn) => {
+        const active = btn.dataset.status === st;
+        btn.className = active
+          ? "st-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-emerald-400 bg-emerald-500/25 text-emerald-200"
+          : "st-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-slate-700 bg-slate-950 text-slate-300";
+      });
+      updatePreviewAndMsg();
+    }
+
+    function selectFloor(fl) {
+      selectedFloor = fl;
+      document.querySelectorAll(".fl-btn").forEach((btn) => {
+        const active = btn.dataset.floor === fl;
+        btn.className = active
+          ? "fl-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-sky-400 bg-sky-500/25 text-sky-200"
+          : "fl-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-slate-700 bg-slate-950 text-slate-300";
+      });
+      updatePreviewAndMsg();
+    }
+
+    function buildBlinkBadgeHTML(status, floor, room) {
+      const fl = floor || "الطابق الاول";
+      const rm = room || "107";
+      if (status === "ended") {
+        return `<span class="badge-ended"><span>انتهت المحاضرة</span><span>${fl}</span><span>قاعة رقم ${rm}</span></span>`;
+      }
+      if (status === "cancelled") {
+        return `<span class="badge-cancelled"><span>انلغت المحاضرة</span><span>${fl}</span><span>قاعة رقم ${rm}</span></span>`;
+      }
+      return `<span class="badge-live"><span class="live-dot"></span><span>المحاضرة جارية</span><span>${fl}</span><span>قاعة رقم ${rm}</span></span>`;
+    }
 
     function syncRepGateUI() {
       document.getElementById("pinGateCard").classList.toggle("hidden", repUnlocked);
@@ -411,10 +498,15 @@
       const dept = document.getElementById("fDept").value.trim() || "هندسة الحاسوب";
       const subj = document.getElementById("fSubj").value.trim() || "معمارية الحاسوب";
       const lec = document.getElementById("fLec").value.trim() || "دكتور علي أحمد";
-      const body =
-        `شعبة ${sec} متواجدة في قاعة رقم ${room} في قسم ${dept}.\n` +
-        `محاضرة ${subj} — ${lec}.`;
-      return prefix ? `${prefix}\n${body}` : body;
+
+      const statusLine =
+        selectedStatus === "ended"
+          ? `انتهت محاضرة ${subj} (${lec}) لشعبة ${sec} في ${selectedFloor} قاعة رقم ${room} (${dept}).`
+          : selectedStatus === "cancelled"
+          ? `انلغت محاضرة ${subj} (${lec}) لشعبة ${sec} في ${selectedFloor} قاعة رقم ${room} (${dept}).`
+          : `شعبة ${sec} متواجدة في ${selectedFloor} قاعة رقم ${room} في قسم ${dept}.\nمحاضرة ${subj} — ${lec}.`;
+
+      return prefix ? `${prefix}\n${statusLine}` : statusLine;
     }
 
     function onSlotChange() {
@@ -430,17 +522,12 @@
       const room = document.getElementById("fRoom").value.trim() || "107";
       const subj = document.getElementById("fSubj").value.trim() || "معمارية الحاسوب";
       const lec = document.getElementById("fLec").value.trim() || "دكتور علي أحمد";
-      const isLive = document.getElementById("fLive").value === "true";
 
       document.getElementById("fMsg").value = buildFormattedMsg();
 
       document.getElementById("livePreviewCard").innerHTML = `
-        <div class="flex flex-col items-start gap-1">
-          ${
-            isLive
-              ? `<span class="live-badge"><span class="live-dot"></span><span>المحاضرة جارية</span><span class="live-room-pill">قاعة ${room}</span></span>`
-              : `<span class="text-[11px] text-rose-400 font-bold">الوميض متوقف</span>`
-          }
+        <div class="flex flex-col items-start gap-1.5">
+          ${buildBlinkBadgeHTML(selectedStatus, selectedFloor, room)}
           <span class="text-sm font-extrabold text-white">${subj}</span>
           <span class="text-xs text-slate-400">${lec}</span>
         </div>
@@ -448,6 +535,9 @@
     }
 
     function applyStateToUI() {
+      selectedStatus = liveData.blinkStatus || "live";
+      selectedFloor = liveData.floor || "الطابق الاول";
+
       document.getElementById("slotSelect").value = String(liveData.activeSlotId || 13);
       document.getElementById("fSec").value = liveData.section || "A";
       document.getElementById("fRoom").value = liveData.room || "107";
@@ -455,7 +545,10 @@
       document.getElementById("fSubj").value = liveData.subject || "معمارية الحاسوب";
       document.getElementById("fLec").value = liveData.lecturer || "دكتور علي أحمد";
       document.getElementById("fTime").value = liveData.startTime || "14:00";
-      document.getElementById("fLive").value = String(Boolean(liveData.isLive));
+
+      selectBlinkStatus(selectedStatus);
+      selectFloor(selectedFloor);
+
       if (liveData.message) {
         document.getElementById("fMsg").value = liveData.message;
         document.getElementById("latestAlertBox").textContent = liveData.message;
@@ -470,23 +563,23 @@
 
       document.getElementById("scheduleCards").innerHTML = list
         .map((s) => {
-          const blinking = Boolean(liveData.isLive) && Number(liveData.activeSlotId) === s.id;
-          const roomNow = blinking ? (liveData.room || "107") : "107";
+          const isTarget = Number(liveData.activeSlotId) === s.id;
+          const flNow = isTarget ? (liveData.floor || "الطابق الاول") : "الطابق الاول";
+          const rmNow = isTarget ? (liveData.room || "107") : "107";
           return `
-            <div class="bg-slate-900 border ${blinking ? "border-rose-500/50" : "border-slate-800"} rounded-2xl p-3.5 flex items-center justify-between gap-2">
+            <div class="bg-slate-900 border ${isTarget ? "border-rose-500/50" : "border-slate-800"} rounded-2xl p-3.5 flex items-center justify-between gap-2">
               <div class="flex flex-col items-start gap-1">
-                ${
-                  blinking
-                    ? `<span class="live-badge"><span class="live-dot"></span><span>المحاضرة جارية</span><span class="live-room-pill">قاعة ${roomNow}</span></span>`
-                    : ""
-                }
+                ${isTarget ? buildBlinkBadgeHTML(liveData.blinkStatus || "live", flNow, rmNow) : ""}
                 <span class="text-sm font-extrabold text-white">${s.subject}</span>
                 <span class="text-xs text-slate-400">${s.lecturer}</span>
                 <span class="text-[11px] text-sky-300 font-bold">${s.day} • ${s.time}</span>
               </div>
-              <span class="bg-blue-600/20 text-blue-300 border border-blue-500/40 px-2.5 py-1 rounded-xl text-xs font-extrabold shrink-0">
-                قاعة ${roomNow}
-              </span>
+              <div class="text-left shrink-0">
+                <span class="block bg-blue-600/20 text-blue-300 border border-blue-500/40 px-2.5 py-1 rounded-xl text-xs font-extrabold">
+                  قاعة ${rmNow}
+                </span>
+                <span class="block text-[10px] text-slate-400 mt-1">${flNow}</span>
+              </div>
             </div>
           `;
         })
@@ -541,7 +634,8 @@
 
       liveData = {
         activeSlotId: Number(document.getElementById("slotSelect").value),
-        isLive: document.getElementById("fLive").value === "true",
+        blinkStatus: selectedStatus,
+        floor: selectedFloor,
         room: document.getElementById("fRoom").value.trim() || "107",
         section: document.getElementById("fSec").value.trim() || "A",
         department: document.getElementById("fDept").value.trim() || "هندسة الحاسوب",
@@ -568,7 +662,7 @@
           await window.fb.setDoc(ref, liveData, { merge: true });
           document.getElementById("repFeedback").textContent = shouldSendAlert
             ? "تم حفظ التحديث وإرسال الرسالة بنجاح."
-            : "تم حفظ حالة الوميض ورقم القاعة في Firebase.";
+            : "تم حفظ حالة الوميض والطابق ورقم القاعة في Firebase.";
         } catch (err) {
           document.getElementById("repFeedback").textContent = "تم الحفظ محلياً (تحقق من قواعد Firestore: " + err.message + ")";
         }
