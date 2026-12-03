@@ -69,6 +69,21 @@
       animation: liveBlink 1.1s ease-in-out infinite;
     }
 
+    .badge-exam {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      background: rgba(16, 185, 129, 0.18);
+      color: #a7f3d0;
+      border: 1px solid rgba(16, 185, 129, 0.6);
+      padding: 0.18rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      animation: liveBlink 1s ease-in-out infinite;
+    }
+
     .badge-ended {
       display: inline-flex;
       align-items: center;
@@ -105,6 +120,14 @@
       border-radius: 50%;
       background: #ef4444;
       box-shadow: 0 0 8px #ef4444;
+    }
+
+    .exam-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
     }
 
     @keyframes liveBlink {
@@ -182,7 +205,7 @@
           <h2 class="text-sm font-extrabold text-amber-300">دخول لوحة تحكم الممثل</h2>
           <span class="text-[11px] bg-slate-800 text-slate-300 px-2.5 py-0.5 rounded-full font-bold">محمي برمز PIN</span>
         </div>
-        <p class="text-xs text-slate-400">أدخل الرمز الخاص بالممثل للتحكم بالمحاضرة والوميض والطابق وإرسال الإشعارات.</p>
+        <p class="text-xs text-slate-400">أدخل الرمز الخاص بالممثل للتحكم بالمحاضرة والامتحان والوميض والطابق وإرسال الإشعارات.</p>
         <input id="pinInput" type="password" inputmode="numeric" placeholder="أدخل رمز الممثل" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white outline-none" />
         <button onclick="verifyRepPin()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 py-2.5 rounded-xl text-xs font-extrabold">
           فتح لوحة الممثل
@@ -200,16 +223,19 @@
           </div>
 
           <div>
-            <label class="block text-xs text-slate-400 font-bold mb-1">اختر المحاضرة</label>
+            <label class="block text-xs text-slate-400 font-bold mb-1">اختر المحاضرة أو الامتحان</label>
             <select id="slotSelect" onchange="onSlotChange()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none"></select>
           </div>
 
           <!-- اختيار حالة إشعار الوميض -->
           <div>
             <label class="block text-xs text-slate-400 font-bold mb-1.5">حالة إشعار الوميض</label>
-            <div class="grid grid-cols-3 gap-1.5" id="statusBtnGroup">
+            <div class="grid grid-cols-2 gap-1.5" id="statusBtnGroup">
               <button type="button" data-status="live" onclick="selectBlinkStatus('live')" class="st-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-rose-500/60 bg-rose-500/20 text-rose-200">
                 محاضرة جارية
+              </button>
+              <button type="button" data-status="exam" onclick="selectBlinkStatus('exam')" class="st-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-slate-700 bg-slate-950 text-slate-300">
+                بدأ الامتحان
               </button>
               <button type="button" data-status="ended" onclick="selectBlinkStatus('ended')" class="st-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-slate-700 bg-slate-950 text-slate-300">
                 انتهت المحاضرة
@@ -254,7 +280,7 @@
               <input id="fTime" type="time" value="14:00" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
             </div>
             <div>
-              <label class="block text-xs text-slate-400 font-bold mb-1">اسم المحاضرة</label>
+              <label class="block text-xs text-slate-400 font-bold mb-1">اسم المحاضرة / الامتحان</label>
               <input id="fSubj" type="text" value="معمارية الحاسوب" oninput="updatePreviewAndMsg()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
             </div>
             <div>
@@ -289,14 +315,14 @@
           </div>
 
           <button onclick="send15MinAlert()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 px-3 rounded-xl text-xs font-extrabold">
-            تنبيه قبل 15 دقيقة من بدء المحاضرة
+            تنبيه قبل 15 دقيقة من البدء
           </button>
 
           <p id="repFeedback" class="text-xs text-emerald-300 font-bold text-center"></p>
         </div>
 
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-          <p class="text-xs text-slate-400 font-bold mb-2">معاينة الشعار الوامض فوق اسم المحاضرة:</p>
+          <p class="text-xs text-slate-400 font-bold mb-2">معاينة الشعار الوامض فوق اسم المحاضرة / الامتحان:</p>
           <div id="livePreviewCard" class="bg-slate-950 border border-slate-800 rounded-xl p-3"></div>
         </div>
       </div>
@@ -305,7 +331,7 @@
     <!-- 3. تبويب التبليغات -->
     <section id="alertsTab" class="tab-panel hidden space-y-3">
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-        <h2 class="text-sm font-extrabold text-white">آخر تبليغ للقاعة والمحاضرة</h2>
+        <h2 class="text-sm font-extrabold text-white">آخر تبليغ للقاعة والمحاضرة / الامتحان</h2>
         <div id="latestAlertBox" class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-xs leading-relaxed text-slate-200 whitespace-pre-line">
           لا توجد رسائل مرسلة بعد.
         </div>
@@ -343,7 +369,7 @@
   <script>
     const DOC_PATH_COLLECTION = "department_live";
     const DOC_PATH_ID = "stage2_a_control";
-    const LOCAL_KEY = "cs_stage2a_firebase_control_v2";
+    const LOCAL_KEY = "cs_stage2a_firebase_control_v3";
     const REP_PIN = "126354";
 
     let repUnlocked = sessionStorage.getItem("rep_unlocked_v1") === "1";
@@ -442,6 +468,9 @@
     function buildBlinkBadgeHTML(status, floor, room) {
       const fl = floor || "الطابق الاول";
       const rm = room || "107";
+      if (status === "exam") {
+        return `<span class="badge-exam"><span class="exam-dot"></span><span>بدأ الامتحان</span><span>${fl}</span><span>قاعة رقم ${rm}</span></span>`;
+      }
       if (status === "ended") {
         return `<span class="badge-ended"><span>انتهت المحاضرة</span><span>${fl}</span><span>قاعة رقم ${rm}</span></span>`;
       }
@@ -500,7 +529,9 @@
       const lec = document.getElementById("fLec").value.trim() || "دكتور علي أحمد";
 
       const statusLine =
-        selectedStatus === "ended"
+        selectedStatus === "exam"
+          ? `بدأ الامتحان ${selectedFloor} قاعة رقم ${room} لشعبة ${sec} في قسم ${dept}.\nمادة ${subj} — ${lec}.`
+          : selectedStatus === "ended"
           ? `انتهت محاضرة ${subj} (${lec}) لشعبة ${sec} في ${selectedFloor} قاعة رقم ${room} (${dept}).`
           : selectedStatus === "cancelled"
           ? `انلغت محاضرة ${subj} (${lec}) لشعبة ${sec} في ${selectedFloor} قاعة رقم ${room} (${dept}).`
@@ -567,7 +598,7 @@
           const flNow = isTarget ? (liveData.floor || "الطابق الاول") : "الطابق الاول";
           const rmNow = isTarget ? (liveData.room || "107") : "107";
           return `
-            <div class="bg-slate-900 border ${isTarget ? "border-rose-500/50" : "border-slate-800"} rounded-2xl p-3.5 flex items-center justify-between gap-2">
+            <div class="bg-slate-900 border ${isTarget ? "border-emerald-500/50" : "border-slate-800"} rounded-2xl p-3.5 flex items-center justify-between gap-2">
               <div class="flex flex-col items-start gap-1">
                 ${isTarget ? buildBlinkBadgeHTML(liveData.blinkStatus || "live", flNow, rmNow) : ""}
                 <span class="text-sm font-extrabold text-white">${s.subject}</span>
@@ -670,7 +701,7 @@
     }
 
     function send15MinAlert() {
-      saveLiveState(true, "⏱️ تنبيه قبل 15 دقيقة من بدء المحاضرة:");
+      saveLiveState(true, "⏱️ تنبيه قبل 15 دقيقة من البدء:");
     }
 
     function check15MinWindow() {
@@ -682,7 +713,7 @@
       const key = `${now.toDateString()}_${tVal}_${document.getElementById("fRoom").value}`;
       if (diff >= 0 && diff <= 15 && !notified15Keys.has(key)) {
         notified15Keys.add(key);
-        saveLiveState(true, `⏱️ تنبيه قبل ${diff} دقيقة من بدء المحاضرة:`);
+        saveLiveState(true, `⏱️ تنبيه قبل ${diff} دقيقة من البدء:`);
       }
     }
 
