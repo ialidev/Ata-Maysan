@@ -3,7 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>هندسة الحاسوب — المرحلة الثانية A | لوحة الممثل والجدول</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="الثانية A" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>هندسة الحاسوب — المرحلة الثانية A</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -14,7 +18,6 @@
       getFirestore,
       doc,
       setDoc,
-      getDoc,
       onSnapshot
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
@@ -30,8 +33,7 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
-
-    window.fb = { db, doc, setDoc, getDoc, onSnapshot };
+    window.fb = { db, doc, setDoc, onSnapshot };
   </script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -92,31 +94,32 @@
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen pb-24">
 
-  <!-- Top Header -->
   <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800">
-    <div class="max-w-md mx-auto px-4 h-14 flex items-center justify-between">
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold shadow">
+    <div class="max-w-md mx-auto px-4 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold shadow shrink-0">
           CS
         </div>
-        <div>
-          <h1 class="text-sm font-extrabold text-white">هندسة الحاسوب • الثانية A</h1>
-          <p id="syncStatusText" class="text-[11px] text-amber-300">جاري الاتصال بـ Firebase...</p>
+        <div class="truncate">
+          <h1 class="text-sm font-extrabold text-white truncate">هندسة الحاسوب • الثانية A</h1>
+          <p id="syncStatusText" class="text-[11px] text-amber-300 truncate">جاري الاتصال بـ Firebase...</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-1.5">
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="installAppBtn" onclick="installPWA()" class="hidden px-2.5 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs">
+          تثبيت
+        </button>
         <button onclick="enableAlertsAndSound()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300" title="تفعيل الصوت والتنبيه">
           <i data-lucide="bell-ring" class="w-4 h-4"></i>
         </button>
-        <button onclick="switchTab('repTab')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-extrabold text-xs">
+        <button onclick="openRepTabWithPin()" class="px-2.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">
           لوحة الممثل
         </button>
       </div>
     </div>
   </header>
 
-  <!-- Alert Banner -->
   <div id="alertBar" class="hidden max-w-md mx-auto mt-3 px-4">
     <div class="bg-amber-500/15 border border-amber-400/50 text-amber-200 rounded-2xl p-3 text-xs font-bold flex items-center justify-between gap-2">
       <span id="alertBarText"></span>
@@ -124,7 +127,6 @@
     </div>
   </div>
 
-  <!-- Phone-Sized Container -->
   <main class="max-w-md mx-auto px-4 pt-4 space-y-4">
 
     <!-- 1. الجدول التفاعلي -->
@@ -147,94 +149,110 @@
       <div id="scheduleCards" class="space-y-2.5"></div>
     </section>
 
-    <!-- 2. لوحة تحكم الممثل -->
+    <!-- 2. لوحة تحكم الممثل (محمية برمز PIN) -->
     <section id="repTab" class="tab-panel hidden space-y-3">
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
-          <h2 class="text-sm font-extrabold text-sky-400">لوحة الممثل — تحديث المحاضرة والرسالة</h2>
-          <span id="repRoomTag" class="bg-blue-600/20 text-blue-300 border border-blue-500/40 px-2.5 py-0.5 rounded-full text-xs font-bold">قاعة 107</span>
+      <div id="pinGateCard" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-extrabold text-amber-300">دخول لوحة تحكم الممثل</h2>
+          <span class="text-[11px] bg-slate-800 text-slate-300 px-2.5 py-0.5 rounded-full font-bold">محمي برمز PIN</span>
         </div>
-
-        <div>
-          <label class="block text-xs text-slate-400 font-bold mb-1">اختر المحاضرة الجارية</label>
-          <select id="slotSelect" onchange="onSlotChange()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none"></select>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="block text-xs text-slate-400 font-bold mb-1">الشعبة</label>
-            <input id="fSec" type="text" value="A" oninput="updatePreviewAndMsg()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs text-slate-400 font-bold mb-1">رقم القاعة</label>
-            <input id="fRoom" type="text" value="107" oninput="updatePreviewAndMsg()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs text-slate-400 font-bold mb-1">القسم</label>
-            <input id="fDept" type="text" value="هندسة الحاسوب" oninput="updatePreviewAndMsg()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs text-slate-400 font-bold mb-1">وقت البدء (15 دقيقة)</label>
-            <input id="fTime" type="time" value="14:00" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs text-slate-400 font-bold mb-1">اسم المحاضرة</label>
-            <input id="fSubj" type="text" value="معمارية الحاسوب" oninput="updatePreviewAndMsg()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs text-slate-400 font-bold mb-1">اسم التدريسي</label>
-            <input id="fLec" type="text" value="دكتور علي أحمد" oninput="updatePreviewAndMsg()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs text-slate-400 font-bold mb-1">حالة الوميض فوق اسم المحاضرة</label>
-          <select id="fLive" onchange="updatePreviewAndMsg()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none">
-            <option value="true" selected>مفعّل (ومض: المحاضرة جارية + رقم القاعة)</option>
-            <option value="false">متوقف</option>
-          </select>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="block text-xs text-slate-400 font-bold mb-1">Telegram Chat ID</label>
-            <input id="tgChatId" type="text" placeholder="-1001234567890" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs text-slate-400 font-bold mb-1">Telegram Bot Token</label>
-            <input id="tgToken" type="text" placeholder="123456:ABC..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs text-slate-400 font-bold mb-1">نص الرسالة المرسلة للطلاب</label>
-          <textarea id="fMsg" rows="3" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none"></textarea>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2 pt-1">
-          <button onclick="saveLiveState(false)" class="bg-blue-600 hover:bg-blue-500 text-white py-2.5 px-3 rounded-xl text-xs font-extrabold">
-            حفظ الوميض والقاعة
-          </button>
-          <button onclick="saveLiveState(true)" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 py-2.5 px-3 rounded-xl text-xs font-extrabold">
-            إرسال للطلاب الآن
-          </button>
-        </div>
-
-        <button onclick="send15MinAlert()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 px-3 rounded-xl text-xs font-extrabold">
-          تنبيه قبل 15 دقيقة من بدء المحاضرة
+        <p class="text-xs text-slate-400">أدخل الرمز الخاص بالممثل للتحكم بالمحاضرة الجارية والوميض وإرسال الإشعارات.</p>
+        <input id="pinInput" type="password" inputmode="numeric" placeholder="أدخل رمز الممثل" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white outline-none" />
+        <button onclick="verifyRepPin()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 py-2.5 rounded-xl text-xs font-extrabold">
+          فتح لوحة الممثل
         </button>
-
-        <p id="repFeedback" class="text-xs text-emerald-300 font-bold text-center"></p>
+        <p id="pinErrorText" class="text-xs text-rose-400 font-bold text-center"></p>
       </div>
 
-      <!-- معاينة الوميض -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-        <p class="text-xs text-slate-400 font-bold mb-2">معاينة الشعار الوامض فوق اسم المحاضرة:</p>
-        <div id="livePreviewCard" class="bg-slate-950 border border-slate-800 rounded-xl p-3"></div>
+      <div id="repControlsCard" class="hidden space-y-3">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+            <h2 class="text-sm font-extrabold text-sky-400">لوحة الممثل — تحديث المحاضرة والرسالة</h2>
+            <button onclick="lockRepPanel()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-rose-300 px-2.5 py-1 rounded-lg font-bold">
+              قفل اللوحة
+            </button>
+          </div>
+
+          <div>
+            <label class="block text-xs text-slate-400 font-bold mb-1">اختر المحاضرة الجارية</label>
+            <select id="slotSelect" onchange="onSlotChange()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none"></select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs text-slate-400 font-bold mb-1">الشعبة</label>
+              <input id="fSec" type="text" value="A" oninput="updatePreviewAndMsg()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 font-bold mb-1">رقم القاعة</label>
+              <input id="fRoom" type="text" value="107" oninput="updatePreviewAndMsg()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 font-bold mb-1">القسم</label>
+              <input id="fDept" type="text" value="هندسة الحاسوب" oninput="updatePreviewAndMsg()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 font-bold mb-1">وقت البدء (15 دقيقة)</label>
+              <input id="fTime" type="time" value="14:00" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 font-bold mb-1">اسم المحاضرة</label>
+              <input id="fSubj" type="text" value="معمارية الحاسوب" oninput="updatePreviewAndMsg()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 font-bold mb-1">اسم التدريسي</label>
+              <input id="fLec" type="text" value="دكتور علي أحمد" oninput="updatePreviewAndMsg()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs text-slate-400 font-bold mb-1">حالة الوميض فوق اسم المحاضرة</label>
+            <select id="fLive" onchange="updatePreviewAndMsg()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none">
+              <option value="true" selected>مفعّل (ومض: المحاضرة جارية + رقم القاعة)</option>
+              <option value="false">متوقف</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs text-slate-400 font-bold mb-1">Telegram Chat ID</label>
+              <input id="tgChatId" type="text" placeholder="-1001234567890" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 font-bold mb-1">Telegram Bot Token</label>
+              <input id="tgToken" type="text" placeholder="123456:ABC..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs text-slate-400 font-bold mb-1">نص الرسالة المرسلة للطلاب</label>
+            <textarea id="fMsg" rows="3" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none"></textarea>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button onclick="saveLiveState(false)" class="bg-blue-600 hover:bg-blue-500 text-white py-2.5 px-3 rounded-xl text-xs font-extrabold">
+              حفظ الوميض والقاعة
+            </button>
+            <button onclick="saveLiveState(true)" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 py-2.5 px-3 rounded-xl text-xs font-extrabold">
+              إرسال للطلاب الآن
+            </button>
+          </div>
+
+          <button onclick="send15MinAlert()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 px-3 rounded-xl text-xs font-extrabold">
+            تنبيه قبل 15 دقيقة من بدء المحاضرة
+          </button>
+
+          <p id="repFeedback" class="text-xs text-emerald-300 font-bold text-center"></p>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <p class="text-xs text-slate-400 font-bold mb-2">معاينة الشعار الوامض فوق اسم المحاضرة:</p>
+          <div id="livePreviewCard" class="bg-slate-950 border border-slate-800 rounded-xl p-3"></div>
+        </div>
       </div>
     </section>
 
-    <!-- 3. تبويب الإشعارات -->
+    <!-- 3. تبويب التبليغات -->
     <section id="alertsTab" class="tab-panel hidden space-y-3">
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
         <h2 class="text-sm font-extrabold text-white">آخر تبليغ للقاعة والمحاضرة</h2>
@@ -254,15 +272,15 @@
 
   </main>
 
-  <!-- شريط الوصول السريع السفلي (شكل هاتف) -->
+  <!-- شريط الوصول السريع السفلي -->
   <nav class="fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 backdrop-blur border-t border-slate-800">
     <div class="max-w-md mx-auto grid grid-cols-3 h-16">
       <button onclick="switchTab('scheduleTab')" data-nav="scheduleTab" class="nav-item flex flex-col items-center justify-center gap-1 text-sky-400 text-[11px] font-extrabold">
         <i data-lucide="calendar-days" class="w-5 h-5"></i>
         <span>الجدول</span>
       </button>
-      <button onclick="switchTab('repTab')" data-nav="repTab" class="nav-item flex flex-col items-center justify-center gap-1 text-slate-400 text-[11px] font-bold">
-        <i data-lucide="sliders" class="w-5 h-5"></i>
+      <button onclick="openRepTabWithPin()" data-nav="repTab" class="nav-item flex flex-col items-center justify-center gap-1 text-slate-400 text-[11px] font-bold">
+        <i data-lucide="lock" class="w-5 h-5"></i>
         <span>لوحة الممثل</span>
       </button>
       <button onclick="switchTab('alertsTab')" data-nav="alertsTab" class="nav-item flex flex-col items-center justify-center gap-1 text-slate-400 text-[11px] font-bold">
@@ -276,6 +294,30 @@
     const DOC_PATH_COLLECTION = "department_live";
     const DOC_PATH_ID = "stage2_a_control";
     const LOCAL_KEY = "cs_stage2a_firebase_control_v1";
+    const REP_PIN = "126354";
+
+    let repUnlocked = sessionStorage.getItem("rep_unlocked_v1") === "1";
+    let deferredInstallPrompt = null;
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      document.getElementById("installAppBtn").classList.remove("hidden");
+    });
+
+    async function installPWA() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      document.getElementById("installAppBtn").classList.add("hidden");
+    }
 
     const scheduleSlots = [
       { id: 1, day: "الأحد", time: "8:30-10:30", start: "08:30", subject: "الرياضيات الهندسية", lecturer: "م.م علي جبار عوده" },
@@ -316,10 +358,40 @@
         .map((s) => `<option value="${s.id}">${s.day} (${s.time}) — ${s.subject}</option>`)
         .join("");
 
+      syncRepGateUI();
       applyStateToUI();
       setTimeout(connectFirebaseRealtime, 700);
       setInterval(check15MinWindow, 25000);
     });
+
+    function syncRepGateUI() {
+      document.getElementById("pinGateCard").classList.toggle("hidden", repUnlocked);
+      document.getElementById("repControlsCard").classList.toggle("hidden", !repUnlocked);
+    }
+
+    function openRepTabWithPin() {
+      switchTab("repTab");
+      syncRepGateUI();
+    }
+
+    function verifyRepPin() {
+      const val = document.getElementById("pinInput").value.trim();
+      if (val === REP_PIN) {
+        repUnlocked = true;
+        sessionStorage.setItem("rep_unlocked_v1", "1");
+        document.getElementById("pinErrorText").textContent = "";
+        document.getElementById("pinInput").value = "";
+        syncRepGateUI();
+      } else {
+        document.getElementById("pinErrorText").textContent = "رمز PIN غير صحيح.";
+      }
+    }
+
+    function lockRepPanel() {
+      repUnlocked = false;
+      sessionStorage.removeItem("rep_unlocked_v1");
+      syncRepGateUI();
+    }
 
     function switchTab(tabId) {
       document.querySelectorAll(".tab-panel").forEach((el) => el.classList.toggle("hidden", el.id !== tabId));
@@ -360,7 +432,6 @@
       const lec = document.getElementById("fLec").value.trim() || "دكتور علي أحمد";
       const isLive = document.getElementById("fLive").value === "true";
 
-      document.getElementById("repRoomTag").textContent = `قاعة ${room}`;
       document.getElementById("fMsg").value = buildFormattedMsg();
 
       document.getElementById("livePreviewCard").innerHTML = `
@@ -464,6 +535,7 @@
     }
 
     async function saveLiveState(shouldSendAlert, customPrefix = "") {
+      if (!repUnlocked) return;
       const msgText = customPrefix ? buildFormattedMsg(customPrefix) : (document.getElementById("fMsg").value.trim() || buildFormattedMsg());
       const nextCounter = shouldSendAlert ? (liveData.alertCounter || 0) + 1 : (liveData.alertCounter || 0);
 
