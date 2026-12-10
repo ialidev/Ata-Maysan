@@ -41,6 +41,7 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
     window.fb = { db, collection, doc, setDoc, deleteDoc, onSnapshot };
+    window.dispatchEvent(new Event("fb-ready"));
   </script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -470,7 +471,7 @@
 
   <script>
     const COLLECTION_NAME = "amarah_pharmacies";
-    const LOCAL_KEY = "amarah_pharmacies_cache_v8";
+    const LOCAL_KEY = "amarah_pharmacies_cache_v9";
     const THEME_KEY = "amarah_pharmacies_theme";
     const SESSION_PIN_KEY = "amarah_pharm_pin_v1";
     const LOGO_PNG_PATH = "./logo.png";
@@ -563,7 +564,7 @@
 
       if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
         const swCode = `
-          const CACHE = "amarah-pharmacies-v8";
+          const CACHE = "amarah-pharmacies-v9";
           self.addEventListener("install", e => {
             e.waitUntil(caches.open(CACHE).then(c => c.add("./").catch(() => {})));
             self.skipWaiting();
@@ -656,6 +657,7 @@
     let selectedStatus = "open";
     let seenCounters = {};
     let isFirstSnapshot = true;
+    let isFirebaseConnected = false;
 
     let leafletMap = null;
     let markersLayer = null;
@@ -698,7 +700,11 @@
       loadInitialCache();
       renderAllViews();
       syncPharmacistUI();
-      setTimeout(connectFirebaseRealtime, 500);
+      connectFirebaseRealtime();
+    });
+
+    window.addEventListener("fb-ready", () => {
+      connectFirebaseRealtime();
     });
 
     function initLeafletMapIfNeeded() {
@@ -721,8 +727,11 @@
       }
 
       setTimeout(() => {
-        leafletMap.invalidateSize();
-      }, 120);
+        if (leafletMap) {
+          leafletMap.invalidateSize();
+          renderPharmacyMap();
+        }
+      }, 100);
     }
 
     function detectMyGPS() {
@@ -833,6 +842,12 @@
         selectedMapPin = pin;
         persistCache();
 
+        currentPin = pin;
+        sessionStorage.setItem(SESSION_PIN_KEY, pin);
+        document.getElementById("pharmPinInput").value = "";
+        syncPharmacistUI();
+        renderAllViews();
+
         if (window.fb) {
           try {
             await window.fb.setDoc(window.fb.doc(window.fb.db, COLLECTION_NAME, pin), newPharm, { merge: true });
@@ -840,12 +855,6 @@
             errEl.textContent = "تم الحفظ محلياً (تحقق من صلاحيات Firestore: " + e.message + ")";
           }
         }
-
-        currentPin = pin;
-        sessionStorage.setItem(SESSION_PIN_KEY, pin);
-        document.getElementById("pharmPinInput").value = "";
-        syncPharmacistUI();
-        renderAllViews();
         return;
       }
 
@@ -912,6 +921,8 @@
       if (tabId === "mapTab") {
         initLeafletMapIfNeeded();
         renderPharmacyMap();
+      } else if (tabId === "pharmaciesTab") {
+        renderPharmaciesList();
       }
     }
 
@@ -1267,46 +1278,58 @@
     }
 
     function connectFirebaseRealtime() {
-      if (!window.fb) return;
+      if (!window.fb || isFirebaseConnected) return;
+      isFirebaseConnected = true;
+
       const colRef = window.fb.collection(window.fb.db, COLLECTION_NAME);
       document.getElementById("syncStatusText").textContent = "مرتبط بـ Firebase (مباشر)";
       document.getElementById("syncStatusText").className = "text-[10px] text-emerald-600 dark:text-emerald-400";
 
       window.fb.onSnapshot(colRef, (snapshot) => {
-        snapshot.docChanges().forEach((change) => {
-          const data = change.doc.data();
-          const pin = String(data?.pin || change.doc.id || "");
+        const nextMap = {};
+        let newAlertMsg = "";
+
+        snapshot.docs.forEach((docSnap, idx) => {
+          const data = docSnap.data() || {};
+          const pin = String(data.pin || docSnap.id || "");
           if (!pin) return;
 
-          if (change.type === "removed") {
-            delete pharmaciesMap[pin];
-            delete seenCounters[pin];
-            if (String(selectedMapPin) === pin) {
-              selectedMapPin = Object.keys(pharmaciesMap)[0] || "";
-            }
-            if (String(currentPin) === pin) {
-              currentPin = "";
-              sessionStorage.removeItem(SESSION_PIN_KEY);
-            }
-            return;
-          }
-
-          const idx = Object.keys(pharmaciesMap).length;
           const prevCounter = seenCounters[pin] ?? (pharmaciesMap[pin]?.alertCounter || 0);
-          pharmaciesMap[pin] = normalizePharmacyCoords({ ...data, pin }, idx);
+          nextMap[pin] = normalizePharmacyCoords({ ...data, pin }, idx);
 
-          if (!isFirstSnapshot && (data.alertCounter || 0) > prevCounter) {
-            seenCounters[pin] = data.alertCounter;
-            if (data.message) triggerLocalAlert(data.message);
-          } else {
-            seenCounters[pin] = data.alertCounter || 0;
+          if (!isFirstSnapshot && (data.alertCounter || 0) > prevCounter && data.message) {
+            newAlertMsg = data.message;
           }
+          seenCounters[pin] = data.alertCounter || 0;
         });
+
+        Object.keys(seenCounters).forEach((pin) => {
+          if (!nextMap[pin]) delete seenCounters[pin];
+        });
+
+        pharmaciesMap = nextMap;
+
+        if (!selectedMapPin || !pharmaciesMap[selectedMapPin]) {
+          selectedMapPin = Object.keys(pharmaciesMap)[0] || "";
+        }
+
+        if (currentPin && !pharmaciesMap[currentPin]) {
+          currentPin = "";
+          sessionStorage.removeItem(SESSION_PIN_KEY);
+        }
 
         isFirstSnapshot = false;
         persistCache();
         renderAllViews();
         syncPharmacistUI();
+
+        if (newAlertMsg) {
+          triggerLocalAlert(newAlertMsg);
+        }
+      }, (err) => {
+        isFirebaseConnected = false;
+        document.getElementById("syncStatusText").textContent = "تنبيه الاتصال: " + err.message;
+        document.getElementById("syncStatusText").className = "text-[10px] text-rose-600 dark:text-rose-400";
       });
     }
   </script>
