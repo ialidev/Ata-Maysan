@@ -7,8 +7,11 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="خريطة الصيدليات" />
-  <title>خريطة الصيدليات — متابعة الصيدليات المباشرة</title>
+  <meta name="apple-mobile-web-app-title" content="صيدليات ميسان" />
+  <link id="faviconLink" rel="icon" type="image/png" href="./logo.png" />
+  <link id="appleTouchIconLink" rel="apple-touch-icon" sizes="192x192" href="./logo.png" />
+  <link id="manifestLink" rel="manifest" href="./manifest.json" />
+  <title>صيدليات ميسان — متابعة الصيدليات المباشرة</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -180,9 +183,9 @@
   <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
     <div class="max-w-md mx-auto px-3 h-14 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0">
-        <img id="collegeLogoImg" src="./logo.png" alt="شعار التطبيق" class="w-9 h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-emerald-600 object-cover shrink-0 shadow-sm" />
+        <img id="collegeLogoImg" src="./logo.png" alt="شعار صيدليات ميسان" class="w-9 h-9 rounded-xl border border-emerald-500/50 bg-emerald-700 object-cover shrink-0 shadow-sm" />
         <div class="truncate">
-          <h1 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">خريطة الصيدليات • مباشر</h1>
+          <h1 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">صيدليات ميسان • مباشر</h1>
           <p id="syncStatusText" class="text-[10px] text-amber-600 dark:text-amber-300 truncate">جاري الاتصال بـ Firebase...</p>
         </div>
       </div>
@@ -220,7 +223,7 @@
   <div id="installGuideBox" class="hidden max-w-md mx-auto mt-3 px-4">
     <div class="bg-sky-500/10 border border-sky-500/40 text-sky-950 dark:text-sky-200 rounded-2xl p-3 text-xs space-y-1.5">
       <div class="flex items-center justify-between font-extrabold">
-        <span>تثبيت التطبيق مع الشعار على الجهاز</span>
+        <span>تثبيت تطبيق صيدليات ميسان مع الشعار</span>
         <button onclick="document.getElementById('installGuideBox').classList.add('hidden')" class="text-xs underline">إغلاق</button>
       </div>
       <p class="leading-relaxed">
@@ -237,7 +240,7 @@
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
         <div class="flex items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">حالة الصيدليات المباشرة</h2>
+            <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">صيدليات ميسان — الحالة المباشرة</h2>
             <p class="text-[11px] text-slate-500 dark:text-slate-400">وميض الحالة ومواعيد الفتح والإغلاق</p>
           </div>
           <select id="statusFilter" onchange="renderAllViews()" class="bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-200 outline-none">
@@ -427,7 +430,7 @@
     <section id="mapTab" class="tab-panel hidden space-y-3">
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 shadow-sm space-y-2">
         <div class="flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-300 px-1">
-          <span>خريطة الصيدليات — تُحدَّث تلقائياً مع كل صيدلية جديدة</span>
+          <span>خريطة صيدليات ميسان — تُحدَّث تلقائياً</span>
           <div class="flex items-center gap-2">
             <span class="inline-flex items-center gap-1"><i class="dot-open inline-block"></i>متواجدة</span>
             <span class="inline-flex items-center gap-1"><i class="dot-scheduled inline-block"></i>بوقت</span>
@@ -471,78 +474,26 @@
 
   <script>
     const COLLECTION_NAME = "amarah_pharmacies";
-    const LOCAL_KEY = "amarah_pharmacies_cache_v9";
-    const THEME_KEY = "amarah_pharmacies_theme";
-    const SESSION_PIN_KEY = "amarah_pharm_pin_v1";
-    const LOGO_PNG_PATH = "./logo.png";
+    const LOCAL_KEY = "maysan_pharmacies_cache_v11";
+    const THEME_KEY = "maysan_pharmacies_theme";
+    const SESSION_PIN_KEY = "maysan_pharm_pin_v1";
+    const LOGO_PATH = "./logo.png";
 
     const AMARAH_CENTER = [31.8356, 47.1449];
 
-    function generateLogoPngDataUrl(size = 512) {
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext("2d");
-        const r = size * 0.22;
-
-        ctx.beginPath();
-        ctx.roundRect(0, 0, size, size, r);
-        ctx.fillStyle = "#059669";
-        ctx.fill();
-
-        ctx.strokeStyle = "rgba(255,255,255,0.22)";
-        ctx.lineWidth = size * 0.03;
-        ctx.stroke();
-
-        ctx.fillStyle = "#ffffff";
-        const barW = size * 0.14;
-        const barL = size * 0.44;
-        ctx.beginPath();
-        ctx.roundRect((size - barL) / 2, (size - barW) / 2, barL, barW, barW / 2);
-        ctx.roundRect((size - barW) / 2, (size - barL) / 2, barW, barL, barW / 2);
-        ctx.fill();
-
-        return canvas.toDataURL("image/png");
-      } catch {
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-          <rect width="512" height="512" rx="115" fill="#059669"/>
-          <rect x="146" y="220" width="220" height="72" rx="36" fill="#ffffff"/>
-          <rect x="220" y="146" width="72" height="220" rx="36" fill="#ffffff"/>
-        </svg>`;
-        return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-      }
-    }
-
     (function setupLogoAndPWA() {
-      const generatedLogo192 = generateLogoPngDataUrl(192);
-      const generatedLogo512 = generateLogoPngDataUrl(512);
-      window.APP_LOGO_URL = generatedLogo512;
-
       const imgEl = document.getElementById("collegeLogoImg");
-      if (imgEl) {
-        imgEl.src = LOGO_PNG_PATH;
-        imgEl.onerror = () => {
-          imgEl.onerror = null;
-          imgEl.src = generatedLogo192;
-        };
-      }
+      if (imgEl) imgEl.src = LOGO_PATH;
 
-      const favicon = document.createElement("link");
-      favicon.rel = "icon";
-      favicon.type = "image/png";
-      favicon.href = generatedLogo192;
-      document.head.appendChild(favicon);
+      const favicon = document.getElementById("faviconLink");
+      if (favicon) favicon.href = LOGO_PATH;
 
-      const appleIcon = document.createElement("link");
-      appleIcon.rel = "apple-touch-icon";
-      appleIcon.sizes = "192x192";
-      appleIcon.href = generatedLogo192;
-      document.head.appendChild(appleIcon);
+      const appleIcon = document.getElementById("appleTouchIconLink");
+      if (appleIcon) appleIcon.href = LOGO_PATH;
 
       const manifestObj = {
-        name: "خريطة الصيدليات المباشرة",
-        short_name: "خريطة الصيدليات",
+        name: "صيدليات ميسان — متابعة الصيدليات المباشرة",
+        short_name: "صيدليات ميسان",
         start_url: "./",
         scope: "./",
         display: "standalone",
@@ -552,21 +503,20 @@
         lang: "ar",
         dir: "rtl",
         icons: [
-          { src: generatedLogo192, sizes: "192x192", type: "image/png", purpose: "any" },
-          { src: generatedLogo512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
+          { src: LOGO_PATH, sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: LOGO_PATH, sizes: "512x512", type: "image/png", purpose: "any maskable" }
         ]
       };
+
       const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
-      const manifestLink = document.createElement("link");
-      manifestLink.rel = "manifest";
-      manifestLink.href = URL.createObjectURL(manifestBlob);
-      document.head.appendChild(manifestLink);
+      const manifestEl = document.getElementById("manifestLink");
+      if (manifestEl) manifestEl.href = URL.createObjectURL(manifestBlob);
 
       if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
         const swCode = `
-          const CACHE = "amarah-pharmacies-v9";
+          const CACHE = "maysan-pharmacies-v11";
           self.addEventListener("install", e => {
-            e.waitUntil(caches.open(CACHE).then(c => c.add("./").catch(() => {})));
+            e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./", "./logo.png"]).catch(() => {})));
             self.skipWaiting();
           });
           self.addEventListener("activate", e => {
@@ -635,7 +585,7 @@
       {
         pin: "126354",
         name: "صيدلية الشفاء",
-        note: "قرب المستشفى العام",
+        note: "قرب المستشفى العام — ميسان",
         phone: "07700000000",
         openTime: "08:00",
         closeTime: "23:30",
@@ -1201,7 +1151,7 @@
       document.getElementById("alertBarText").textContent = text.replace(/\n+/g, " | ");
       document.getElementById("alertBar").classList.remove("hidden");
       if ("Notification" in window && Notification.permission === "granted") {
-        new Notification("إشعار الصيدليات", { body: text, icon: window.APP_LOGO_URL || LOGO_PNG_PATH });
+        new Notification("صيدليات ميسان", { body: text, icon: LOGO_PATH });
       }
     }
 
@@ -1274,7 +1224,7 @@
     async function enableAlertsAndSound() {
       playChime();
       if ("Notification" in window) await Notification.requestPermission();
-      triggerLocalAlert("تم تفعيل الصوت وإشعارات المتصفح.");
+      triggerLocalAlert("تم تفعيل الصوت وإشعارات المتصفح لصيدليات ميسان.");
     }
 
     function connectFirebaseRealtime() {
