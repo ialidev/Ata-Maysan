@@ -4,20 +4,27 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta id="themeColorMeta" name="theme-color" content="#020617" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="الثانية A" />
-  <title>هندسة الحاسوب — المرحلة الثانية A</title>
+  <meta name="apple-mobile-web-app-title" content="خريطة الصيدليات" />
+  <title>خريطة الصيدليات — متابعة الصيدليات المباشرة</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- مكتبة الخرائط الحقيقية Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import {
       getFirestore,
+      collection,
       doc,
       setDoc,
+      deleteDoc,
       onSnapshot
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
@@ -33,7 +40,7 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
-    window.fb = { db, doc, setDoc, onSnapshot };
+    window.fb = { db, collection, doc, setDoc, deleteDoc, onSnapshot };
   </script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -54,23 +61,7 @@
   <style>
     body { font-family: 'Tajawal', sans-serif; transition: background-color 0.25s ease, color 0.25s ease; }
 
-    .badge-live {
-      display: inline-flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.35rem;
-      background: rgba(239, 68, 68, 0.16);
-      color: #dc2626;
-      border: 1px solid rgba(239, 68, 68, 0.55);
-      padding: 0.18rem 0.6rem;
-      border-radius: 999px;
-      font-size: 0.7rem;
-      font-weight: 800;
-      animation: liveBlink 1.1s ease-in-out infinite;
-    }
-    .dark .badge-live { color: #fecaca; }
-
-    .badge-exam {
+    .badge-open {
       display: inline-flex;
       align-items: center;
       flex-wrap: wrap;
@@ -78,70 +69,107 @@
       background: rgba(16, 185, 129, 0.18);
       color: #059669;
       border: 1px solid rgba(16, 185, 129, 0.6);
-      padding: 0.18rem 0.6rem;
+      padding: 0.2rem 0.65rem;
       border-radius: 999px;
-      font-size: 0.7rem;
+      font-size: 0.72rem;
       font-weight: 800;
-      animation: liveBlink 1s ease-in-out infinite;
+      animation: blinkPulse 1.1s ease-in-out infinite;
     }
-    .dark .badge-exam { color: #a7f3d0; }
+    .dark .badge-open { color: #a7f3d0; }
 
-    .badge-ended {
+    .badge-night {
       display: inline-flex;
       align-items: center;
       flex-wrap: wrap;
       gap: 0.35rem;
-      background: rgba(100, 116, 139, 0.18);
-      color: #475569;
-      border: 1px solid rgba(100, 116, 139, 0.5);
-      padding: 0.18rem 0.6rem;
+      background: rgba(99, 102, 241, 0.18);
+      color: #4f46e5;
+      border: 1px solid rgba(99, 102, 241, 0.65);
+      padding: 0.2rem 0.65rem;
       border-radius: 999px;
-      font-size: 0.7rem;
+      font-size: 0.72rem;
+      font-weight: 800;
+      animation: blinkPulse 1.15s ease-in-out infinite;
+    }
+    .dark .badge-night { color: #c7d2fe; }
+
+    .badge-closed {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      background: rgba(239, 68, 68, 0.16);
+      color: #dc2626;
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      padding: 0.2rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
       font-weight: 800;
       animation: softBlink 1.6s ease-in-out infinite;
     }
-    .dark .badge-ended { color: #e2e8f0; }
+    .dark .badge-closed { color: #fecaca; }
 
-    .badge-cancelled {
+    .badge-scheduled {
       display: inline-flex;
       align-items: center;
       flex-wrap: wrap;
       gap: 0.35rem;
-      background: rgba(245, 158, 11, 0.18);
+      background: rgba(245, 158, 11, 0.2);
       color: #d97706;
-      border: 1px solid rgba(245, 158, 11, 0.55);
-      padding: 0.18rem 0.6rem;
+      border: 1px solid rgba(245, 158, 11, 0.65);
+      padding: 0.2rem 0.65rem;
       border-radius: 999px;
-      font-size: 0.7rem;
+      font-size: 0.72rem;
       font-weight: 800;
-      animation: liveBlink 1.2s ease-in-out infinite;
+      animation: blinkPulse 1.05s ease-in-out infinite;
     }
-    .dark .badge-cancelled { color: #fde68a; }
+    .dark .badge-scheduled { color: #fde68a; }
 
-    .live-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #ef4444;
-      box-shadow: 0 0 8px #ef4444;
-    }
+    .dot-open { width: 7px; height: 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 8px #10b981; }
+    .dot-night { width: 7px; height: 7px; border-radius: 50%; background: #6366f1; box-shadow: 0 0 8px #6366f1; }
+    .dot-closed { width: 7px; height: 7px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+    .dot-scheduled { width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
 
-    .exam-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #10b981;
-      box-shadow: 0 0 8px #10b981;
+    #realPharmacyMap {
+      height: 310px;
+      width: 100%;
+      z-index: 1;
     }
 
-    @keyframes liveBlink {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.42; transform: scale(0.98); }
+    .pharm-pin-wrap {
+      background: transparent;
+      border: none;
+    }
+
+    .pharm-pin {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-family: 'Tajawal', sans-serif;
+      font-size: 11px;
+      font-weight: 800;
+      color: #ffffff;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      border: 2px solid #ffffff;
+      transform: translate(-50%, -100%);
+    }
+
+    .pin-open { background: #059669; animation: blinkPulse 1.1s ease-in-out infinite; }
+    .pin-scheduled { background: #d97706; animation: blinkPulse 1.05s ease-in-out infinite; }
+    .pin-closed { background: #dc2626; }
+    .pin-selected { outline: 3px solid #38bdf8; }
+
+    @keyframes blinkPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
     }
 
     @keyframes softBlink {
       0%, 100% { opacity: 1; }
-      50% { opacity: 0.55; }
+      50% { opacity: 0.65; }
     }
   </style>
 </head>
@@ -151,32 +179,29 @@
   <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
     <div class="max-w-md mx-auto px-3 h-14 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0">
-        <!-- شعار الكلية بامتداد logo.png -->
-        <img id="collegeLogoImg" src="./logo.png" alt="شعار الكلية" class="w-9 h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white object-cover shrink-0 shadow-sm" />
+        <img id="collegeLogoImg" src="./logo.png" alt="شعار التطبيق" class="w-9 h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-emerald-600 object-cover shrink-0 shadow-sm" />
         <div class="truncate">
-          <h1 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">هندسة الحاسوب • الثانية A</h1>
+          <h1 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">خريطة الصيدليات • مباشر</h1>
           <p id="syncStatusText" class="text-[10px] text-amber-600 dark:text-amber-300 truncate">جاري الاتصال بـ Firebase...</p>
         </div>
       </div>
 
       <div class="flex items-center gap-1 shrink-0">
-        <!-- زر تبديل المود (أبيض / أسود) -->
         <button id="themeToggleBtn" onclick="toggleThemeMode()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-sky-300 border border-slate-200 dark:border-slate-700" title="تبديل المود أبيض / أسود">
           <i id="themeIcon" data-lucide="sun" class="w-4 h-4"></i>
         </button>
 
-        <!-- زر تنزيل التطبيق -->
         <button id="installAppBtn" onclick="installPWA()" class="px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-[11px] flex items-center gap-1">
           <i data-lucide="download" class="w-3.5 h-3.5"></i>
-          <span>تثبيت</span>
+          <span id="installBtnLabel">تثبيت</span>
         </button>
 
         <button onclick="enableAlertsAndSound()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-amber-600 dark:text-amber-300 border border-slate-200 dark:border-slate-700" title="تفعيل الصوت والتنبيه">
           <i data-lucide="bell-ring" class="w-4 h-4"></i>
         </button>
 
-        <button onclick="openRepTabWithPin()" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[11px]">
-          الممثل
+        <button onclick="openPharmacistTab()" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[11px]">
+          الصيدلاني
         </button>
       </div>
     </div>
@@ -194,130 +219,168 @@
   <div id="installGuideBox" class="hidden max-w-md mx-auto mt-3 px-4">
     <div class="bg-sky-500/10 border border-sky-500/40 text-sky-950 dark:text-sky-200 rounded-2xl p-3 text-xs space-y-1.5">
       <div class="flex items-center justify-between font-extrabold">
-        <span>كيفية تنزيل التطبيق على الهاتف</span>
+        <span>تثبيت التطبيق مع الشعار على الجهاز</span>
         <button onclick="document.getElementById('installGuideBox').classList.add('hidden')" class="text-xs underline">إغلاق</button>
       </div>
       <p class="leading-relaxed">
         • على أندرويد (Chrome): افتح قائمة المتصفح (⋮) ثم اختر <b>تثبيت التطبيق</b> أو <b>إضافة إلى الشاشة الرئيسية</b>.<br/>
-        • على آيفون (Safari): اضغط زر المشاركة (⬆️) ثم اختر <b>إضافة إلى الشاشة الرئيسية</b>.<br/>
-        • تأكد أن الصفحة مفتوحة عبر رابط <b>https://</b> لتفعيل التنزيل التلقائي الكامل.
+        • على آيفون (Safari): اضغط زر المشاركة (⬆️) ثم اختر <b>إضافة إلى الشاشة الرئيسية</b>.
       </p>
     </div>
   </div>
 
   <main class="max-w-md mx-auto px-4 pt-4 space-y-4">
 
-    <!-- 1. الجدول التفاعلي -->
-    <section id="scheduleTab" class="tab-panel space-y-3">
-      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 flex items-center justify-between gap-2 shadow-sm">
-        <div>
-          <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">الجدول التفاعلي — المرحلة الثانية A</h2>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">حالة الوميض والطابق ورقم القاعة مرتبطة بقاعدة البيانات</p>
+    <!-- 1. تبويب الصيدليات -->
+    <section id="pharmaciesTab" class="tab-panel space-y-3">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">حالة الصيدليات المباشرة</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">وميض الحالة ومواعيد الفتح والإغلاق</p>
+          </div>
+          <select id="statusFilter" onchange="renderAllViews()" class="bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-200 outline-none">
+            <option value="ALL">الكل</option>
+            <option value="open">متواجدة الآن</option>
+            <option value="night">مناوبة ليلية / 24h</option>
+            <option value="scheduled">تفتح بوقت محدد</option>
+            <option value="closed">غير متواجدة</option>
+          </select>
         </div>
-        <select id="dayFilter" onchange="renderSchedule()" class="bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-200 outline-none">
-          <option value="ALL">كل الأيام</option>
-          <option value="الأحد">الأحد</option>
-          <option value="الإثنين">الإثنين</option>
-          <option value="الثلاثاء">الثلاثاء</option>
-          <option value="الأربعاء">الأربعاء</option>
-          <option value="الخميس">الخميس</option>
-        </select>
+
+        <input id="searchInput" type="text" oninput="renderAllViews()" placeholder="ابحث باسم الصيدلية أو رقمها..." class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none" />
       </div>
 
-      <div id="scheduleCards" class="space-y-2.5"></div>
+      <div id="pharmacyCards" class="space-y-2.5"></div>
     </section>
 
-    <!-- 2. لوحة تحكم الممثل (محمية برمز PIN) -->
-    <section id="repTab" class="tab-panel hidden space-y-3">
-      <div id="pinGateCard" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3 shadow-sm">
+    <!-- 2. لوحة تحكم الصيدلاني (دخول أو تسجيل لأول مرة برمز خاص) -->
+    <section id="pharmacistTab" class="tab-panel hidden space-y-3">
+
+      <!-- بوابة الدخول / التسجيل لأول مرة -->
+      <div id="authGateCard" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3 shadow-sm">
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-extrabold text-amber-600 dark:text-amber-300">دخول لوحة تحكم الممثل</h2>
-          <span class="text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2.5 py-0.5 rounded-full font-bold">محمي برمز PIN</span>
+          <h2 id="authTitle" class="text-sm font-extrabold text-emerald-600 dark:text-emerald-400">دخول الصيدلاني برمزه الخاص</h2>
+          <span class="text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2.5 py-0.5 rounded-full font-bold">رمز خاص لكل صيدلي</span>
         </div>
-        <p class="text-xs text-slate-600 dark:text-slate-400">أدخل الرمز الخاص بالممثل للتحكم بالمحاضرة والامتحان والوميض والطابق وإرسال الإشعارات.</p>
-        <input id="pinInput" type="password" inputmode="numeric" placeholder="أدخل رمز الممثل" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white outline-none" />
-        <button onclick="verifyRepPin()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl text-xs font-extrabold">
-          فتح لوحة الممثل
+
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+          <button type="button" id="modeLoginBtn" onclick="setAuthMode('login')" class="py-1.5 rounded-lg text-xs font-extrabold bg-emerald-600 text-white">
+            دخول صيدلي مسجل
+          </button>
+          <button type="button" id="modeRegisterBtn" onclick="setAuthMode('register')" class="py-1.5 rounded-lg text-xs font-extrabold text-slate-600 dark:text-slate-300">
+            تسجيل لأول مرة
+          </button>
+        </div>
+
+        <div id="registerExtraFields" class="hidden space-y-2.5">
+          <div>
+            <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1">اسم الصيدلية الجديد</label>
+            <input id="regPharmName" type="text" placeholder="مثال: صيدلية الشفاء" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1">وصف مختصر أو أقرب نقطة دالة</label>
+            <input id="regArea" type="text" placeholder="مثال: قرب المستشفى العام" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1">رمز الدخول الخاص بالصيدلاني</label>
+          <input id="pharmPinInput" type="password" inputmode="numeric" placeholder="أدخل رمزك الخاص (مثال: 4829 أو 126354)" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white outline-none" />
+        </div>
+
+        <button id="authSubmitBtn" onclick="handlePharmacistAuth()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl text-xs font-extrabold">
+          دخول إلى لوحة الصيدلية
         </button>
-        <p id="pinErrorText" class="text-xs text-rose-600 dark:text-rose-400 font-bold text-center"></p>
+
+        <p id="authErrorText" class="text-xs text-rose-600 dark:text-rose-400 font-bold text-center"></p>
       </div>
 
-      <div id="repControlsCard" class="hidden space-y-3">
+      <!-- لوحة تحكم الصيدلية بعد الدخول -->
+      <div id="pharmacistControlsCard" class="hidden space-y-3">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3 shadow-sm">
           <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">
-            <h2 class="text-sm font-extrabold text-sky-600 dark:text-sky-400">لوحة الممثل — تحديث المحاضرة والرسالة</h2>
-            <button onclick="lockRepPanel()" class="text-[11px] bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-300 px-2.5 py-1 rounded-lg font-bold">
-              قفل اللوحة
+            <div>
+              <h2 class="text-sm font-extrabold text-sky-600 dark:text-sky-400">إدارة بيانات الصيدلية والوميض</h2>
+              <p id="activePharmBadge" class="text-[11px] text-slate-500 dark:text-slate-400 font-bold"></p>
+            </div>
+            <button onclick="lockPharmacistPanel()" class="text-[11px] bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-300 px-2.5 py-1 rounded-lg font-bold">
+              خروج / قفل
             </button>
           </div>
 
+          <!-- أزرار التحكم بالوميض -->
           <div>
-            <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1">اختر المحاضرة أو الامتحان</label>
-            <select id="slotSelect" onchange="onSlotChange()" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none"></select>
-          </div>
-
-          <!-- اختيار حالة إشعار الوميض -->
-          <div>
-            <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1.5">حالة إشعار الوميض</label>
-            <div class="grid grid-cols-2 gap-1.5" id="statusBtnGroup">
-              <button type="button" data-status="live" onclick="selectBlinkStatus('live')" class="st-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-rose-500/60 bg-rose-500/20 text-rose-700 dark:text-rose-200">
-                محاضرة جارية
+            <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1.5">حالة الصيدلية وإشعار الوميض</label>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5" id="statusBtnGroup">
+              <button type="button" data-status="open" onclick="selectPharmStatus('open')" class="st-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-emerald-500 bg-emerald-500/20 text-emerald-800 dark:text-emerald-200">
+                الصيدلية متواجدة الآن
               </button>
-              <button type="button" data-status="exam" onclick="selectBlinkStatus('exam')" class="st-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-300">
-                بدأ الامتحان
+              <button type="button" data-status="scheduled" onclick="selectPharmStatus('scheduled')" class="st-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-300">
+                تفتح بوقت محدد
               </button>
-              <button type="button" data-status="ended" onclick="selectBlinkStatus('ended')" class="st-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-300">
-                انتهت المحاضرة
-              </button>
-              <button type="button" data-status="cancelled" onclick="selectBlinkStatus('cancelled')" class="st-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-300">
-                انلغت المحاضرة
+              <button type="button" data-status="closed" onclick="selectPharmStatus('closed')" class="st-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-300">
+                غير متواجدة
               </button>
             </div>
           </div>
 
-          <!-- اختيار الطابق (3 خانات) -->
-          <div>
-            <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1.5">الطابق</label>
-            <div class="grid grid-cols-3 gap-1.5" id="floorBtnGroup">
-              <button type="button" data-floor="الطابق الاول" onclick="selectFloor('الطابق الاول')" class="fl-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-sky-500/60 bg-sky-500/20 text-sky-800 dark:text-sky-200">
-                الطابق الاول
-              </button>
-              <button type="button" data-floor="الطابق الثاني" onclick="selectFloor('الطابق الثاني')" class="fl-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-300">
-                الطابق الثاني
-              </button>
-              <button type="button" data-floor="الطابق الثالث" onclick="selectFloor('الطابق الثالث')" class="fl-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-300">
-                الطابق الثالث
-              </button>
-            </div>
+          <!-- خانة وقت الفتح المحدد عند اختيار "تفتح بوقت محدد" -->
+          <div id="openAtBox" class="hidden bg-amber-500/10 border border-amber-500/40 rounded-xl p-3 space-y-1.5">
+            <label class="block text-xs text-amber-900 dark:text-amber-200 font-extrabold">الوقت الذي ستفتح فيه الصيدلية (يظهر في إشعار الوميض)</label>
+            <input id="pOpenAt" type="time" value="19:00" oninput="updatePreviewAndMsg()" class="w-full bg-white dark:bg-slate-950 border border-amber-500/50 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white outline-none" />
           </div>
 
+          <!-- خيار مناوبة ليلية / 24 ساعة -->
+          <label class="flex items-center justify-between gap-2 bg-indigo-500/10 border border-indigo-500/35 rounded-xl p-3 cursor-pointer">
+            <div>
+              <span class="block text-xs font-extrabold text-indigo-900 dark:text-indigo-200">مناوبة ليلية / 24 ساعة</span>
+              <span class="block text-[10px] text-slate-600 dark:text-slate-400">تفعيل شارة وميض توضح أن الصيدلية في مناوبة ليلية أو عمل 24 ساعة</span>
+            </div>
+            <input id="pNightShift" type="checkbox" onchange="updatePreviewAndMsg()" class="w-4 h-4 accent-indigo-600 rounded" />
+          </label>
+
+          <!-- معلومات الصيدلية ومواعيد الفتح والإغلاق -->
           <div class="grid grid-cols-2 gap-2.5">
             <div>
-              <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1">الشعبة</label>
-              <input id="fSec" type="text" value="A" oninput="updatePreviewAndMsg()" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none" />
+              <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1">اسم الصيدلية</label>
+              <input id="pName" type="text" oninput="updatePreviewAndMsg()" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none" />
             </div>
             <div>
-              <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1">رقم القاعة</label>
-              <input id="fRoom" type="text" value="107" oninput="updatePreviewAndMsg()" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none" />
+              <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1">رقم الصيدلية</label>
+              <input id="pPhone" type="text" oninput="updatePreviewAndMsg()" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none" />
             </div>
             <div>
-              <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1">القسم</label>
-              <input id="fDept" type="text" value="هندسة الحاسوب" oninput="updatePreviewAndMsg()" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none" />
+              <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1">موعد الفتح اليومي</label>
+              <input id="pOpenTime" type="time" value="08:30" oninput="updatePreviewAndMsg()" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none" />
             </div>
             <div>
-              <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1">وقت البدء (15 دقيقة)</label>
-              <input id="fTime" type="time" value="14:00" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none" />
+              <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1">موعد الإغلاق اليومي</label>
+              <input id="pCloseTime" type="time" value="23:00" oninput="updatePreviewAndMsg()" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none" />
+            </div>
+            <div class="col-span-2">
+              <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1">نقطة دالة أو ملاحظة للصيدلية</label>
+              <input id="pNote" type="text" placeholder="مثال: مقابل المركز الصحي" oninput="updatePreviewAndMsg()" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none" />
+            </div>
+
+            <!-- إحداثيات الموقع على الخريطة الحقيقية -->
+            <div>
+              <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1">خط العرض (Lat)</label>
+              <input id="pLat" type="number" step="any" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none" />
             </div>
             <div>
-              <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1">اسم المحاضرة / الامتحان</label>
-              <input id="fSubj" type="text" value="معمارية الحاسوب" oninput="updatePreviewAndMsg()" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none" />
+              <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1">خط الطول (Lng)</label>
+              <input id="pLng" type="number" step="any" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none" />
             </div>
-            <div>
-              <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1">اسم التدريسي</label>
-              <input id="fLec" type="text" value="دكتور علي أحمد" oninput="updatePreviewAndMsg()" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none" />
+            <div class="col-span-2">
+              <button type="button" onclick="detectMyGPS()" class="w-full py-2 px-3 rounded-xl bg-sky-600/15 hover:bg-sky-600/25 text-sky-700 dark:text-sky-300 border border-sky-500/40 text-xs font-extrabold flex items-center justify-center gap-1.5">
+                <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+                <span>تحديد موقع الصيدلية الحالي (GPS)</span>
+              </button>
             </div>
           </div>
 
+          <!-- إشعار تيليغرام اختياري -->
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1">Telegram Chat ID</label>
@@ -330,48 +393,58 @@
           </div>
 
           <div>
-            <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1">نص الرسالة المرسلة للطلاب</label>
-            <textarea id="fMsg" rows="3" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none"></textarea>
+            <label class="block text-xs text-slate-600 dark:text-slate-400 font-bold mb-1">نص التبليغ للمواطنين</label>
+            <textarea id="pMsg" rows="3" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none"></textarea>
           </div>
 
           <div class="grid grid-cols-2 gap-2 pt-1">
-            <button onclick="saveLiveState(false)" class="bg-blue-600 hover:bg-blue-500 text-white py-2.5 px-3 rounded-xl text-xs font-extrabold">
-              حفظ الوميض والقاعة
+            <button onclick="savePharmacyState(false)" class="bg-blue-600 hover:bg-blue-500 text-white py-2.5 px-3 rounded-xl text-xs font-extrabold">
+              حفظ الوميض والبيانات
             </button>
-            <button onclick="saveLiveState(true)" class="bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 px-3 rounded-xl text-xs font-extrabold">
-              إرسال للطلاب الآن
+            <button onclick="savePharmacyState(true)" class="bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 px-3 rounded-xl text-xs font-extrabold">
+              حفظ وإرسال إشعار الآن
             </button>
           </div>
 
-          <button onclick="send15MinAlert()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 px-3 rounded-xl text-xs font-extrabold">
-            تنبيه قبل 15 دقيقة من البدء
+          <button type="button" onclick="deleteCurrentPharmacyCompletely()" class="w-full mt-1 bg-rose-600 hover:bg-rose-500 text-white py-2.5 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+            <span>حذف الصيدلية بالكامل</span>
           </button>
 
-          <p id="repFeedback" class="text-xs text-emerald-600 dark:text-emerald-300 font-bold text-center"></p>
+          <p id="pharmFeedback" class="text-xs text-emerald-600 dark:text-emerald-300 font-bold text-center"></p>
         </div>
 
+        <!-- معاينة الوميض -->
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
-          <p class="text-xs text-slate-600 dark:text-slate-400 font-bold mb-2">معاينة الشعار الوامض فوق اسم المحاضرة / الامتحان:</p>
+          <p class="text-xs text-slate-600 dark:text-slate-400 font-bold mb-2">معاينة إشعار الوميض:</p>
           <div id="livePreviewCard" class="bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3"></div>
         </div>
       </div>
     </section>
 
-    <!-- 3. تبويب التبليغات -->
-    <section id="alertsTab" class="tab-panel hidden space-y-3">
-      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3 shadow-sm">
-        <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">آخر تبليغ للقاعة والمحاضرة / الامتحان</h2>
-        <div id="latestAlertBox" class="bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 text-xs leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-line">
-          لا توجد رسائل مرسلة بعد.
+    <!-- 3. قسم الخريطة الحقيقية -->
+    <section id="mapTab" class="tab-panel hidden space-y-3">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 shadow-sm space-y-2">
+        <div class="flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-300 px-1">
+          <span>خريطة الصيدليات — تُحدَّث تلقائياً مع كل صيدلية جديدة</span>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1"><i class="dot-open inline-block"></i>متواجدة</span>
+            <span class="inline-flex items-center gap-1"><i class="dot-scheduled inline-block"></i>بوقت</span>
+            <span class="inline-flex items-center gap-1"><i class="dot-closed inline-block"></i>مغلقة</span>
+          </div>
         </div>
-        <div class="flex gap-2">
-          <button onclick="copyCurrentMsg()" class="flex-1 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-white py-2.5 rounded-xl text-xs font-bold">
-            نسخ نص الرسالة
-          </button>
-          <button onclick="enableAlertsAndSound()" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 rounded-xl text-xs font-extrabold">
-            اختبار الصوت والتنبيه
-          </button>
-        </div>
+
+        <!-- الخريطة الحقيقية -->
+        <div id="realPharmacyMap" class="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800"></div>
+      </div>
+
+      <!-- تفاصيل الصيدلية المختارة على الخريطة -->
+      <div id="selectedMapPharmacyCard"></div>
+
+      <!-- جميع الصيدليات بكامل معلوماتها داخل قسم الخريطة -->
+      <div class="space-y-2.5">
+        <h3 class="text-xs font-extrabold text-slate-700 dark:text-slate-300 px-1">جميع الصيدليات الموزعة على الخريطة بكامل معلوماتها</h3>
+        <div id="mapAllPharmaciesDetails" class="space-y-2.5"></div>
       </div>
     </section>
 
@@ -380,57 +453,96 @@
   <!-- شريط الوصول السريع السفلي -->
   <nav class="fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800">
     <div class="max-w-md mx-auto grid grid-cols-3 h-16">
-      <button onclick="switchTab('scheduleTab')" data-nav="scheduleTab" class="nav-item flex flex-col items-center justify-center gap-1 text-sky-600 dark:text-sky-400 text-[11px] font-extrabold">
-        <i data-lucide="calendar-days" class="w-5 h-5"></i>
-        <span>الجدول</span>
+      <button onclick="switchTab('pharmaciesTab')" data-nav="pharmaciesTab" class="nav-item flex flex-col items-center justify-center gap-1 text-sky-600 dark:text-sky-400 text-[11px] font-extrabold">
+        <i data-lucide="pill" class="w-5 h-5"></i>
+        <span>الصيدليات</span>
       </button>
-      <button onclick="openRepTabWithPin()" data-nav="repTab" class="nav-item flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-slate-400 text-[11px] font-bold">
-        <i data-lucide="lock" class="w-5 h-5"></i>
-        <span>لوحة الممثل</span>
+      <button onclick="openPharmacistTab()" data-nav="pharmacistTab" class="nav-item flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-slate-400 text-[11px] font-bold">
+        <i data-lucide="key-round" class="w-5 h-5"></i>
+        <span>لوحة الصيدلاني</span>
       </button>
-      <button onclick="switchTab('alertsTab')" data-nav="alertsTab" class="nav-item flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-slate-400 text-[11px] font-bold">
-        <i data-lucide="megaphone" class="w-5 h-5"></i>
-        <span>التبليغات</span>
+      <button onclick="switchTab('mapTab')" data-nav="mapTab" class="nav-item flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-slate-400 text-[11px] font-bold">
+        <i data-lucide="map-pinned" class="w-5 h-5"></i>
+        <span>الخريطة</span>
       </button>
     </div>
   </nav>
 
   <script>
-    const DOC_PATH_COLLECTION = "department_live";
-    const DOC_PATH_ID = "stage2_a_control";
-    const LOCAL_KEY = "cs_stage2a_firebase_control_v5";
-    const THEME_KEY = "cs_stage2a_theme_mode";
-    const REP_PIN = "126354";
-
+    const COLLECTION_NAME = "amarah_pharmacies";
+    const LOCAL_KEY = "amarah_pharmacies_cache_v8";
+    const THEME_KEY = "amarah_pharmacies_theme";
+    const SESSION_PIN_KEY = "amarah_pharm_pin_v1";
     const LOGO_PNG_PATH = "./logo.png";
 
-    function getFallbackLogoSvgDataUrl() {
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-        <rect width="512" height="512" rx="115" fill="#1d4ed8"/>
-        <text x="256" y="290" font-size="140" font-family="Arial,sans-serif" font-weight="bold" fill="#ffffff" text-anchor="middle">CS</text>
-      </svg>`;
-      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    const AMARAH_CENTER = [31.8356, 47.1449];
+
+    function generateLogoPngDataUrl(size = 512) {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        const r = size * 0.22;
+
+        ctx.beginPath();
+        ctx.roundRect(0, 0, size, size, r);
+        ctx.fillStyle = "#059669";
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(255,255,255,0.22)";
+        ctx.lineWidth = size * 0.03;
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        const barW = size * 0.14;
+        const barL = size * 0.44;
+        ctx.beginPath();
+        ctx.roundRect((size - barL) / 2, (size - barW) / 2, barL, barW, barW / 2);
+        ctx.roundRect((size - barW) / 2, (size - barL) / 2, barW, barL, barW / 2);
+        ctx.fill();
+
+        return canvas.toDataURL("image/png");
+      } catch {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+          <rect width="512" height="512" rx="115" fill="#059669"/>
+          <rect x="146" y="220" width="220" height="72" rx="36" fill="#ffffff"/>
+          <rect x="220" y="146" width="72" height="220" rx="36" fill="#ffffff"/>
+        </svg>`;
+        return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+      }
     }
 
     (function setupLogoAndPWA() {
+      const generatedLogo192 = generateLogoPngDataUrl(192);
+      const generatedLogo512 = generateLogoPngDataUrl(512);
+      window.APP_LOGO_URL = generatedLogo512;
+
       const imgEl = document.getElementById("collegeLogoImg");
       if (imgEl) {
         imgEl.src = LOGO_PNG_PATH;
         imgEl.onerror = () => {
           imgEl.onerror = null;
-          imgEl.src = getFallbackLogoSvgDataUrl();
+          imgEl.src = generatedLogo192;
         };
       }
 
+      const favicon = document.createElement("link");
+      favicon.rel = "icon";
+      favicon.type = "image/png";
+      favicon.href = generatedLogo192;
+      document.head.appendChild(favicon);
+
       const appleIcon = document.createElement("link");
       appleIcon.rel = "apple-touch-icon";
-      appleIcon.href = LOGO_PNG_PATH;
+      appleIcon.sizes = "192x192";
+      appleIcon.href = generatedLogo192;
       document.head.appendChild(appleIcon);
 
       const manifestObj = {
-        name: "هندسة الحاسوب — المرحلة الثانية A",
-        short_name: "الثانية A",
-        start_url: "./index.html",
+        name: "خريطة الصيدليات المباشرة",
+        short_name: "خريطة الصيدليات",
+        start_url: "./",
         scope: "./",
         display: "standalone",
         orientation: "portrait",
@@ -439,8 +551,8 @@
         lang: "ar",
         dir: "rtl",
         icons: [
-          { src: LOGO_PNG_PATH, sizes: "192x192", type: "image/png", purpose: "any" },
-          { src: LOGO_PNG_PATH, sizes: "512x512", type: "image/png", purpose: "any maskable" }
+          { src: generatedLogo192, sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: generatedLogo512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
         ]
       };
       const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
@@ -451,16 +563,16 @@
 
       if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
         const swCode = `
-          const CACHE = "cs-stage2a-runtime-v2";
+          const CACHE = "amarah-pharmacies-v8";
           self.addEventListener("install", e => {
-            e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./", "./logo.png"])).catch(() => {}));
+            e.waitUntil(caches.open(CACHE).then(c => c.add("./").catch(() => {})));
             self.skipWaiting();
           });
           self.addEventListener("activate", e => {
             e.waitUntil(self.clients.claim());
           });
           self.addEventListener("fetch", e => {
-            if (e.request.method !== "GET") return;
+            if (e.request.method !== "GET" || !e.request.url.startsWith("http")) return;
             e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
           });
         `;
@@ -484,12 +596,19 @@
       applyThemeMode(currentIsDark ? "light" : "dark");
     }
 
-    let repUnlocked = sessionStorage.getItem("rep_unlocked_v1") === "1";
     let deferredInstallPrompt = null;
-
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
+      const lbl = document.getElementById("installBtnLabel");
+      if (lbl) lbl.textContent = "تثبيت التطبيق";
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      const lbl = document.getElementById("installBtnLabel");
+      if (lbl) lbl.textContent = "مثبّت";
+      document.getElementById("installGuideBox").classList.add("hidden");
     });
 
     async function installPWA() {
@@ -498,124 +617,286 @@
         await deferredInstallPrompt.userChoice;
         deferredInstallPrompt = null;
       } else {
-        document.getElementById("installGuideBox").classList.remove("hidden");
+        document.getElementById("installGuideBox").classList.toggle("hidden");
       }
     }
 
-    const scheduleSlots = [
-      { id: 1, day: "الأحد", time: "8:30-10:30", start: "08:30", subject: "الرياضيات الهندسية", lecturer: "م.م علي جبار عوده" },
-      { id: 2, day: "الأحد", time: "10:35-12:35", start: "10:35", subject: "البرمجة الكيانية / عملي", lecturer: "م.د قاسم مهدي هارف" },
-      { id: 3, day: "الأحد", time: "12:40-1:40", start: "12:40", subject: "اسس الاتصالات / عملي", lecturer: "م.م علاء عبد الكريم" },
-      { id: 4, day: "الإثنين", time: "8:30-10:30", start: "08:30", subject: "البرمجة الكيانية / نظري", lecturer: "م.د قاسم مهدي هارف" },
-      { id: 5, day: "الإثنين", time: "10:35-12:35", start: "10:35", subject: "تركيب الحاسوب و تطبيقاته / نظري", lecturer: "م. وهاب مسلم مثلوش" },
-      { id: 6, day: "الإثنين", time: "12:40-1:40", start: "12:40", subject: "اللغة الانكليزية", lecturer: "م.م سجاد كاظم ناصر" },
-      { id: 7, day: "الثلاثاء", time: "8:30-10:30", start: "08:30", subject: "الرياضيات 1 ساعة واحدة", lecturer: "م.م علي جبار عوده" },
-      { id: 8, day: "الثلاثاء", time: "10:35-12:35", start: "10:35", subject: "مبادئ الالكترونيك عملي", lecturer: "م.م احمد علي محسن" },
-      { id: 9, day: "الثلاثاء", time: "12:40-1:40", start: "12:40", subject: "تركيب الحاسوب و تطبيقاته / عملي", lecturer: "م. وهاب مسلم مثلوش" },
-      { id: 10, day: "الأربعاء", time: "8:30-10:30", start: "08:30", subject: "مبادئ الالكترونيك / نظري ساعة واحدة", lecturer: "م.م احمد علي محسن" },
-      { id: 11, day: "الأربعاء", time: "10:35-12:35", start: "10:35", subject: "اسس الاتصالات / نظري", lecturer: "م.م علاء عبد الكريم" },
-      { id: 12, day: "الأربعاء", time: "12:40-1:40", start: "12:40", subject: "جرائم نظام البعث", lecturer: "م.م علي محمد حسين" },
-      { id: 13, day: "الخميس", time: "12:40-1:40", start: "14:00", subject: "معمارية الحاسوب", lecturer: "دكتور علي أحمد" }
+    function getDefaultCoordsForIndex(idx) {
+      const angle = idx * 1.15;
+      const radius = 0.004 + (idx % 4) * 0.0022;
+      return {
+        lat: Number((AMARAH_CENTER[0] + Math.cos(angle) * radius).toFixed(6)),
+        lng: Number((AMARAH_CENTER[1] + Math.sin(angle) * radius).toFixed(6))
+      };
+    }
+
+    const defaultPharmacies = [
+      {
+        pin: "126354",
+        name: "صيدلية الشفاء",
+        note: "قرب المستشفى العام",
+        phone: "07700000000",
+        openTime: "08:00",
+        closeTime: "23:30",
+        status: "open",
+        openAt: "19:00",
+        nightShift: false,
+        lat: 31.8356,
+        lng: 47.1449,
+        message: "صيدلية الشفاء متواجدة الآن (من 08:00 إلى 23:30).",
+        alertCounter: 0,
+        updatedAt: Date.now()
+      }
     ];
 
-    let liveData = JSON.parse(localStorage.getItem(LOCAL_KEY) || "null") || {
-      activeSlotId: 13,
-      blinkStatus: "live",
-      floor: "الطابق الاول",
-      room: "107",
-      section: "A",
-      department: "هندسة الحاسوب",
-      subject: "معمارية الحاسوب",
-      lecturer: "دكتور علي أحمد",
-      startTime: "14:00",
-      message: "شعبة A متواجدة في الطابق الاول قاعة رقم 107 في قسم هندسة الحاسوب.\nمحاضرة معمارية الحاسوب — دكتور علي أحمد.",
-      alertCounter: 0
-    };
+    let pharmaciesMap = {};
+    let currentPin = sessionStorage.getItem(SESSION_PIN_KEY) || "";
+    let selectedMapPin = "";
+    let authMode = "login";
+    let selectedStatus = "open";
+    let seenCounters = {};
+    let isFirstSnapshot = true;
 
-    let selectedStatus = liveData.blinkStatus || "live";
-    let selectedFloor = liveData.floor || "الطابق الاول";
-    let seenAlertCounter = liveData.alertCounter || 0;
-    let notified15Keys = new Set();
+    let leafletMap = null;
+    let markersLayer = null;
+
+    function normalizePharmacyCoords(p, idx) {
+      const fallback = getDefaultCoordsForIndex(idx);
+      const lat = Number(p.lat);
+      const lng = Number(p.lng);
+      return {
+        ...p,
+        lat: Number.isFinite(lat) ? lat : fallback.lat,
+        lng: Number.isFinite(lng) ? lng : fallback.lng
+      };
+    }
+
+    function loadInitialCache() {
+      const saved = JSON.parse(localStorage.getItem(LOCAL_KEY) || "null");
+      const list = Array.isArray(saved) && saved.length ? saved : defaultPharmacies;
+      pharmaciesMap = {};
+      list.forEach((raw, idx) => {
+        if (raw && raw.pin) {
+          const p = normalizePharmacyCoords(raw, idx);
+          pharmaciesMap[String(p.pin)] = p;
+          seenCounters[String(p.pin)] = p.alertCounter || 0;
+        }
+      });
+      const firstKey = Object.keys(pharmaciesMap)[0] || "";
+      if (!selectedMapPin || !pharmaciesMap[selectedMapPin]) {
+        selectedMapPin = firstKey;
+      }
+    }
+
+    function persistCache() {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(Object.values(pharmaciesMap)));
+    }
 
     document.addEventListener("DOMContentLoaded", () => {
       applyThemeMode(localStorage.getItem(THEME_KEY) || "dark");
       lucide.createIcons();
-
-      const sel = document.getElementById("slotSelect");
-      sel.innerHTML = scheduleSlots
-        .map((s) => `<option value="${s.id}">${s.day} (${s.time}) — ${s.subject}</option>`)
-        .join("");
-
-      syncRepGateUI();
-      applyStateToUI();
-      setTimeout(connectFirebaseRealtime, 700);
-      setInterval(check15MinWindow, 25000);
+      loadInitialCache();
+      renderAllViews();
+      syncPharmacistUI();
+      setTimeout(connectFirebaseRealtime, 500);
     });
 
-    function selectBlinkStatus(st) {
-      selectedStatus = st;
-      document.querySelectorAll(".st-btn").forEach((btn) => {
-        const active = btn.dataset.status === st;
-        btn.className = active
-          ? "st-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-emerald-500 bg-emerald-500/20 text-emerald-800 dark:text-emerald-200"
-          : "st-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-300";
-      });
-      updatePreviewAndMsg();
-    }
+    function initLeafletMapIfNeeded() {
+      const el = document.getElementById("realPharmacyMap");
+      if (!el || !window.L) return;
 
-    function selectFloor(fl) {
-      selectedFloor = fl;
-      document.querySelectorAll(".fl-btn").forEach((btn) => {
-        const active = btn.dataset.floor === fl;
-        btn.className = active
-          ? "fl-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-sky-500 bg-sky-500/20 text-sky-800 dark:text-sky-200"
-          : "fl-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-300";
-      });
-      updatePreviewAndMsg();
-    }
+      if (!leafletMap) {
+        leafletMap = L.map("realPharmacyMap", {
+          center: AMARAH_CENTER,
+          zoom: 14,
+          zoomControl: true
+        });
 
-    function buildBlinkBadgeHTML(status, floor, room) {
-      const fl = floor || "الطابق الاول";
-      const rm = room || "107";
-      if (status === "exam") {
-        return `<span class="badge-exam"><span class="exam-dot"></span><span>بدأ الامتحان</span><span>${fl}</span><span>قاعة رقم ${rm}</span></span>`;
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "&copy; OpenStreetMap",
+          maxZoom: 19
+        }).addTo(leafletMap);
+
+        markersLayer = L.layerGroup().addTo(leafletMap);
       }
-      if (status === "ended") {
-        return `<span class="badge-ended"><span>انتهت المحاضرة</span><span>${fl}</span><span>قاعة رقم ${rm}</span></span>`;
+
+      setTimeout(() => {
+        leafletMap.invalidateSize();
+      }, 120);
+    }
+
+    function detectMyGPS() {
+      if (!navigator.geolocation) {
+        alert("المتصفح لا يدعم تحديد الموقع GPS.");
+        return;
       }
-      if (status === "cancelled") {
-        return `<span class="badge-cancelled"><span>انلغت المحاضرة</span><span>${fl}</span><span>قاعة رقم ${rm}</span></span>`;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          document.getElementById("pLat").value = pos.coords.latitude.toFixed(6);
+          document.getElementById("pLng").value = pos.coords.longitude.toFixed(6);
+        },
+        () => {
+          alert("تعذر الحصول على الموقع. تأكد من تفعيل صلاحية الموقع.");
+        }
+      );
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      const isReg = mode === "register";
+      document.getElementById("modeLoginBtn").className = !isReg
+        ? "py-1.5 rounded-lg text-xs font-extrabold bg-emerald-600 text-white"
+        : "py-1.5 rounded-lg text-xs font-extrabold text-slate-600 dark:text-slate-300";
+      document.getElementById("modeRegisterBtn").className = isReg
+        ? "py-1.5 rounded-lg text-xs font-extrabold bg-emerald-600 text-white"
+        : "py-1.5 rounded-lg text-xs font-extrabold text-slate-600 dark:text-slate-300";
+      document.getElementById("registerExtraFields").classList.toggle("hidden", !isReg);
+      document.getElementById("authTitle").textContent = isReg
+        ? "تسجيل صيدلية جديدة لأول مرة"
+        : "دخول الصيدلاني برمزه الخاص";
+      document.getElementById("authSubmitBtn").textContent = isReg
+        ? "إنشاء حساب الصيدلية وفتح اللوحة"
+        : "دخول إلى لوحة الصيدلية";
+      document.getElementById("authErrorText").textContent = "";
+    }
+
+    function openPharmacistTab() {
+      switchTab("pharmacistTab");
+      syncPharmacistUI();
+    }
+
+    function syncPharmacistUI() {
+      const loggedIn = Boolean(currentPin && pharmaciesMap[currentPin]);
+      document.getElementById("authGateCard").classList.toggle("hidden", loggedIn);
+      document.getElementById("pharmacistControlsCard").classList.toggle("hidden", !loggedIn);
+
+      if (loggedIn) {
+        const p = pharmaciesMap[currentPin];
+        document.getElementById("activePharmBadge").textContent = `${p.name} • رمز الدخول: ${p.pin}`;
+        document.getElementById("pName").value = p.name || "";
+        document.getElementById("pPhone").value = p.phone || "";
+        document.getElementById("pOpenTime").value = p.openTime || "08:30";
+        document.getElementById("pCloseTime").value = p.closeTime || "23:00";
+        document.getElementById("pNote").value = p.note || p.address || "";
+        document.getElementById("pOpenAt").value = p.openAt || "19:00";
+        document.getElementById("pNightShift").checked = Boolean(p.nightShift);
+        document.getElementById("pLat").value = p.lat ?? AMARAH_CENTER[0];
+        document.getElementById("pLng").value = p.lng ?? AMARAH_CENTER[1];
+        selectPharmStatus(p.status || "open");
+        if (p.message) document.getElementById("pMsg").value = p.message;
+        updatePreviewAndMsg();
       }
-      return `<span class="badge-live"><span class="live-dot"></span><span>المحاضرة جارية</span><span>${fl}</span><span>قاعة رقم ${rm}</span></span>`;
     }
 
-    function syncRepGateUI() {
-      document.getElementById("pinGateCard").classList.toggle("hidden", repUnlocked);
-      document.getElementById("repControlsCard").classList.toggle("hidden", !repUnlocked);
+    async function handlePharmacistAuth() {
+      const pin = document.getElementById("pharmPinInput").value.trim();
+      const errEl = document.getElementById("authErrorText");
+      errEl.textContent = "";
+
+      if (!pin || pin.length < 3) {
+        errEl.textContent = "يرجى إدخال رمز دخول خاص (3 أرقام أو أكثر).";
+        return;
+      }
+
+      if (authMode === "register") {
+        const name = document.getElementById("regPharmName").value.trim();
+        const note = document.getElementById("regArea").value.trim();
+        if (!name) {
+          errEl.textContent = "اكتب اسم الصيدلية عند التسجيل لأول مرة.";
+          return;
+        }
+        if (pharmaciesMap[pin]) {
+          errEl.textContent = "هذا الرمز مسجل مسبقاً لصيدلية أخرى، اختر رمزاً آخر أو سجل دخول.";
+          return;
+        }
+
+        const coords = getDefaultCoordsForIndex(Object.keys(pharmaciesMap).length);
+        const newPharm = {
+          pin,
+          name,
+          note,
+          phone: "",
+          openTime: "08:30",
+          closeTime: "23:00",
+          status: "open",
+          openAt: "19:00",
+          nightShift: false,
+          lat: coords.lat,
+          lng: coords.lng,
+          message: `${name} متواجدة الآن.`,
+          alertCounter: 1,
+          updatedAt: Date.now()
+        };
+
+        pharmaciesMap[pin] = newPharm;
+        seenCounters[pin] = 1;
+        selectedMapPin = pin;
+        persistCache();
+
+        if (window.fb) {
+          try {
+            await window.fb.setDoc(window.fb.doc(window.fb.db, COLLECTION_NAME, pin), newPharm, { merge: true });
+          } catch (e) {
+            errEl.textContent = "تم الحفظ محلياً (تحقق من صلاحيات Firestore: " + e.message + ")";
+          }
+        }
+
+        currentPin = pin;
+        sessionStorage.setItem(SESSION_PIN_KEY, pin);
+        document.getElementById("pharmPinInput").value = "";
+        syncPharmacistUI();
+        renderAllViews();
+        return;
+      }
+
+      if (!pharmaciesMap[pin]) {
+        errEl.textContent = "الرمز غير موجود. إذا كنت تسجل لأول مرة اختر (تسجيل لأول مرة).";
+        return;
+      }
+
+      currentPin = pin;
+      sessionStorage.setItem(SESSION_PIN_KEY, pin);
+      document.getElementById("pharmPinInput").value = "";
+      syncPharmacistUI();
     }
 
-    function openRepTabWithPin() {
-      switchTab("repTab");
-      syncRepGateUI();
+    function lockPharmacistPanel() {
+      currentPin = "";
+      sessionStorage.removeItem(SESSION_PIN_KEY);
+      syncPharmacistUI();
     }
 
-    function verifyRepPin() {
-      const val = document.getElementById("pinInput").value.trim();
-      if (val === REP_PIN) {
-        repUnlocked = true;
-        sessionStorage.setItem("rep_unlocked_v1", "1");
-        document.getElementById("pinErrorText").textContent = "";
-        document.getElementById("pinInput").value = "";
-        syncRepGateUI();
+    async function deleteCurrentPharmacyCompletely() {
+      if (!currentPin || !pharmaciesMap[currentPin]) return;
+      const targetPin = String(currentPin);
+      const targetName = pharmaciesMap[targetPin]?.name || "هذه الصيدلية";
+
+      const confirmed = confirm(`هل أنت متأكد من حذف «${targetName}» بالكامل من التطبيق والخريطة وقاعدة البيانات؟ لا يمكن التراجع عن هذا الإجراء.`);
+      if (!confirmed) return;
+
+      delete pharmaciesMap[targetPin];
+      delete seenCounters[targetPin];
+
+      if (String(selectedMapPin) === targetPin) {
+        selectedMapPin = Object.keys(pharmaciesMap)[0] || "";
+      }
+
+      currentPin = "";
+      sessionStorage.removeItem(SESSION_PIN_KEY);
+      persistCache();
+      renderAllViews();
+      syncPharmacistUI();
+
+      if (window.fb && window.fb.deleteDoc) {
+        try {
+          await window.fb.deleteDoc(window.fb.doc(window.fb.db, COLLECTION_NAME, targetPin));
+          document.getElementById("authErrorText").textContent = `تم حذف «${targetName}» بالكامل.`;
+        } catch (err) {
+          document.getElementById("authErrorText").textContent = "تم الحذف محلياً، وتعذر الحذف من Firestore: " + err.message;
+        }
       } else {
-        document.getElementById("pinErrorText").textContent = "رمز PIN غير صحيح.";
+        document.getElementById("authErrorText").textContent = `تم حذف «${targetName}» بالكامل.`;
       }
-    }
-
-    function lockRepPanel() {
-      repUnlocked = false;
-      sessionStorage.removeItem("rep_unlocked_v1");
-      syncRepGateUI();
     }
 
     function switchTab(tabId) {
@@ -627,102 +908,263 @@
           : "nav-item flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-slate-400 text-[11px] font-bold";
       });
       lucide.createIcons();
+
+      if (tabId === "mapTab") {
+        initLeafletMapIfNeeded();
+        renderPharmacyMap();
+      }
     }
 
-    function buildFormattedMsg(prefix = "") {
-      const sec = document.getElementById("fSec").value.trim() || "A";
-      const room = document.getElementById("fRoom").value.trim() || "107";
-      const dept = document.getElementById("fDept").value.trim() || "هندسة الحاسوب";
-      const subj = document.getElementById("fSubj").value.trim() || "معمارية الحاسوب";
-      const lec = document.getElementById("fLec").value.trim() || "دكتور علي أحمد";
-
-      const statusLine =
-        selectedStatus === "exam"
-          ? `بدأ الامتحان ${selectedFloor} قاعة رقم ${room} لشعبة ${sec} في قسم ${dept}.\nمادة ${subj} — ${lec}.`
-          : selectedStatus === "ended"
-          ? `انتهت محاضرة ${subj} (${lec}) لشعبة ${sec} في ${selectedFloor} قاعة رقم ${room} (${dept}).`
-          : selectedStatus === "cancelled"
-          ? `انلغت محاضرة ${subj} (${lec}) لشعبة ${sec} في ${selectedFloor} قاعة رقم ${room} (${dept}).`
-          : `شعبة ${sec} متواجدة في ${selectedFloor} قاعة رقم ${room} في قسم ${dept}.\nمحاضرة ${subj} — ${lec}.`;
-
-      return prefix ? `${prefix}\n${statusLine}` : statusLine;
-    }
-
-    function onSlotChange() {
-      const picked = scheduleSlots.find((x) => x.id === Number(document.getElementById("slotSelect").value));
-      if (!picked) return;
-      document.getElementById("fSubj").value = picked.subject;
-      document.getElementById("fLec").value = picked.lecturer;
-      document.getElementById("fTime").value = picked.start;
+    function selectPharmStatus(st) {
+      selectedStatus = st;
+      document.querySelectorAll(".st-btn").forEach((btn) => {
+        const active = btn.dataset.status === st;
+        btn.className = active
+          ? "st-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-emerald-500 bg-emerald-500/20 text-emerald-800 dark:text-emerald-200"
+          : "st-btn py-2 px-2 rounded-xl text-[11px] font-extrabold border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-300";
+      });
+      document.getElementById("openAtBox").classList.toggle("hidden", st !== "scheduled");
       updatePreviewAndMsg();
     }
 
+    function buildBlinkBadgesHTML(p) {
+      const st = p.status || "open";
+      const openAt = p.openAt || p.openTime || "19:00";
+      let mainBadge = "";
+
+      if (st === "scheduled") {
+        mainBadge = `<span class="badge-scheduled"><span class="dot-scheduled"></span><span>تفتح الساعة ${openAt}</span></span>`;
+      } else if (st === "closed") {
+        mainBadge = `<span class="badge-closed"><span class="dot-closed"></span><span>غير متواجدة</span></span>`;
+      } else {
+        mainBadge = `<span class="badge-open"><span class="dot-open"></span><span>الصيدلية متواجدة الآن</span></span>`;
+      }
+
+      const nightBadge = p.nightShift
+        ? `<span class="badge-night"><span class="dot-night"></span><span>مناوبة ليلية / 24 ساعة</span></span>`
+        : "";
+
+      return `<div class="flex flex-wrap items-center gap-1.5">${mainBadge}${nightBadge}</div>`;
+    }
+
+    function buildFormattedMsg() {
+      const name = document.getElementById("pName").value.trim() || "صيدلية";
+      const openTime = document.getElementById("pOpenTime").value || "08:30";
+      const closeTime = document.getElementById("pCloseTime").value || "23:00";
+      const openAt = document.getElementById("pOpenAt").value || openTime;
+      const nightShift = document.getElementById("pNightShift")?.checked;
+      const shiftNote = nightShift ? " — مناوبة ليلية / 24 ساعة" : "";
+
+      if (selectedStatus === "scheduled") {
+        return `${name} ستفتح الساعة ${openAt}${shiftNote}.\nالدوام المعتاد: من ${openTime} إلى ${closeTime}.`;
+      }
+      if (selectedStatus === "closed") {
+        return `${name} غير متواجدة حالياً${shiftNote}.\nالدوام المعتاد: من ${openTime} إلى ${closeTime}.`;
+      }
+      return `${name} متواجدة الآن${shiftNote}.\nالدوام: من ${openTime} إلى ${closeTime}.`;
+    }
+
     function updatePreviewAndMsg() {
-      const room = document.getElementById("fRoom").value.trim() || "107";
-      const subj = document.getElementById("fSubj").value.trim() || "معمارية الحاسوب";
-      const lec = document.getElementById("fLec").value.trim() || "دكتور علي أحمد";
+      const name = document.getElementById("pName").value.trim() || "صيدلية";
+      const note = document.getElementById("pNote")?.value.trim() || "";
+      const openTime = document.getElementById("pOpenTime").value || "08:30";
+      const closeTime = document.getElementById("pCloseTime").value || "23:00";
+      const openAt = document.getElementById("pOpenAt").value || openTime;
+      const nightShift = Boolean(document.getElementById("pNightShift")?.checked);
 
-      document.getElementById("fMsg").value = buildFormattedMsg();
+      const msgEl = document.getElementById("pMsg");
+      if (msgEl) msgEl.value = buildFormattedMsg();
 
-      document.getElementById("livePreviewCard").innerHTML = `
-        <div class="flex flex-col items-start gap-1.5">
-          ${buildBlinkBadgeHTML(selectedStatus, selectedFloor, room)}
-          <span class="text-sm font-extrabold text-slate-900 dark:text-white">${subj}</span>
-          <span class="text-xs text-slate-600 dark:text-slate-400">${lec}</span>
+      const previewEl = document.getElementById("livePreviewCard");
+      if (previewEl) {
+        previewEl.innerHTML = `
+          <div class="flex flex-col items-start gap-1.5">
+            ${buildBlinkBadgesHTML({ status: selectedStatus, openAt, openTime, nightShift })}
+            <span class="text-sm font-extrabold text-slate-900 dark:text-white">${name}</span>
+            ${note ? `<span class="text-xs text-slate-600 dark:text-slate-400">${note}</span>` : ""}
+            <span class="text-xs text-slate-600 dark:text-slate-400">فتح: ${openTime} | إغلاق: ${closeTime}</span>
+          </div>
+        `;
+      }
+    }
+
+    function getStatusPriority(status) {
+      if (status === "open") return 0;
+      if (status === "scheduled") return 1;
+      return 2;
+    }
+
+    function escapeAttr(str) {
+      return String(str || "").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    function copyPharmacyPhone(pin, btnEl) {
+      const p = pharmaciesMap[pin];
+      if (!p || !p.phone) return;
+      const phoneStr = String(p.phone).trim();
+      navigator.clipboard?.writeText(phoneStr);
+
+      if (btnEl) {
+        const prevHtml = btnEl.innerHTML;
+        btnEl.innerHTML = `<span>تم النسخ</span>`;
+        setTimeout(() => {
+          btnEl.innerHTML = prevHtml;
+          lucide.createIcons();
+        }, 1400);
+      }
+    }
+
+    function getFilteredSortedPharmacies() {
+      const filterStatus = document.getElementById("statusFilter").value;
+      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+
+      return Object.values(pharmaciesMap)
+        .filter((p) => {
+          const st = p.status || "open";
+          const matchesStatus =
+            filterStatus === "ALL" ||
+            (filterStatus === "night" ? Boolean(p.nightShift) : st === filterStatus);
+          const hay = `${p.name || ""} ${p.note || ""} ${p.address || ""} ${p.phone || ""}`.toLowerCase();
+          const matchesQuery = !q || hay.includes(q);
+          return matchesStatus && matchesQuery;
+        })
+        .sort((a, b) => {
+          const pa = getStatusPriority(a.status || "open");
+          const pb = getStatusPriority(b.status || "open");
+          if (pa !== pb) return pa - pb;
+          if (a.nightShift !== b.nightShift) return a.nightShift ? -1 : 1;
+          return (a.name || "").localeCompare(b.name || "", "ar");
+        });
+    }
+
+    function buildPharmacyDetailCardHTML(p) {
+      const isOpen = (p.status || "open") === "open";
+      const phoneVal = String(p.phone || "").trim();
+      const noteText = p.note || p.address || "";
+      const statusText =
+        p.status === "scheduled"
+          ? `تفتح الساعة ${p.openAt || p.openTime || "19:00"}`
+          : p.status === "closed"
+          ? "غير متواجدة"
+          : "متواجدة الآن";
+
+      return `
+        <div class="bg-white dark:bg-slate-900 border ${isOpen ? "border-emerald-500/60" : "border-slate-200 dark:border-slate-800"} rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex flex-col items-start gap-1.5">
+              ${buildBlinkBadgesHTML(p)}
+              <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">${p.name}</h3>
+              ${noteText ? `<p class="text-xs text-slate-600 dark:text-slate-400">${noteText}</p>` : ""}
+              <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">الحالة: ${statusText}${p.nightShift ? " • مناوبة ليلية / 24 ساعة" : ""}</p>
+            </div>
+            <div class="text-left shrink-0 bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5">
+              <span class="block text-[10px] text-slate-500 dark:text-slate-400 font-bold">الفتح — الإغلاق</span>
+              <span class="block text-xs font-extrabold text-sky-700 dark:text-sky-300">${p.openTime || "--:--"} — ${p.closeTime || "--:--"}</span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+            ${
+              phoneVal
+                ? `<div class="flex items-center justify-between w-full gap-2 bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2">
+                    <span class="text-xs font-extrabold text-slate-800 dark:text-slate-200 truncate">${phoneVal}</span>
+                    <button type="button" onclick="copyPharmacyPhone('${escapeAttr(p.pin)}', this)" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1.5 shrink-0">
+                      <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                      <span>نسخ الرقم</span>
+                    </button>
+                  </div>`
+                : `<span class="text-[11px] font-bold text-slate-400">لا يوجد رقم مضاف للصيدلية</span>`
+            }
+          </div>
         </div>
       `;
     }
 
-    function applyStateToUI() {
-      selectedStatus = liveData.blinkStatus || "live";
-      selectedFloor = liveData.floor || "الطابق الاول";
+    function renderPharmacyMap() {
+      const allSorted = Object.values(pharmaciesMap)
+        .map((p, idx) => normalizePharmacyCoords(p, idx))
+        .sort((a, b) => {
+          const pa = getStatusPriority(a.status || "open");
+          const pb = getStatusPriority(b.status || "open");
+          if (pa !== pb) return pa - pb;
+          if (a.nightShift !== b.nightShift) return a.nightShift ? -1 : 1;
+          return (a.name || "").localeCompare(b.name || "", "ar");
+        });
 
-      document.getElementById("slotSelect").value = String(liveData.activeSlotId || 13);
-      document.getElementById("fSec").value = liveData.section || "A";
-      document.getElementById("fRoom").value = liveData.room || "107";
-      document.getElementById("fDept").value = liveData.department || "هندسة الحاسوب";
-      document.getElementById("fSubj").value = liveData.subject || "معمارية الحاسوب";
-      document.getElementById("fLec").value = liveData.lecturer || "دكتور علي أحمد";
-      document.getElementById("fTime").value = liveData.startTime || "14:00";
+      const detailEl = document.getElementById("selectedMapPharmacyCard");
+      const allDetailsEl = document.getElementById("mapAllPharmaciesDetails");
 
-      selectBlinkStatus(selectedStatus);
-      selectFloor(selectedFloor);
-
-      if (liveData.message) {
-        document.getElementById("fMsg").value = liveData.message;
-        document.getElementById("latestAlertBox").textContent = liveData.message;
+      if (!allSorted.length) {
+        if (markersLayer) markersLayer.clearLayers();
+        if (detailEl) detailEl.innerHTML = "";
+        if (allDetailsEl) allDetailsEl.innerHTML = `<div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 text-center text-xs text-slate-500">لا توجد صيدليات حالياً.</div>`;
+        return;
       }
-      updatePreviewAndMsg();
-      renderSchedule();
+
+      if (!allSorted.some((x) => String(x.pin) === String(selectedMapPin))) {
+        selectedMapPin = String(allSorted[0].pin);
+      }
+
+      if (leafletMap && markersLayer && window.L) {
+        markersLayer.clearLayers();
+        const bounds = [];
+
+        allSorted.forEach((p) => {
+          const st = p.status || "open";
+          const pinColorClass =
+            st === "scheduled" ? "pin-scheduled" : st === "closed" ? "pin-closed" : "pin-open";
+          const isSelected = String(p.pin) === String(selectedMapPin);
+          const shortLabel =
+            st === "scheduled"
+              ? `${p.name} (${p.openAt || p.openTime})`
+              : st === "closed"
+              ? `${p.name} (مغلقة)`
+              : p.name;
+
+          const icon = L.divIcon({
+            className: "pharm-pin-wrap",
+            html: `<div class="pharm-pin ${pinColorClass} ${isSelected ? "pin-selected" : ""}">💊 ${escapeAttr(shortLabel)}</div>`,
+            iconSize: [0, 0]
+          });
+
+          const marker = L.marker([p.lat, p.lng], { icon });
+          marker.on("click", () => {
+            selectedMapPin = String(p.pin);
+            renderPharmacyMap();
+          });
+          marker.addTo(markersLayer);
+          bounds.push([p.lat, p.lng]);
+        });
+
+        if (bounds.length === 1) {
+          leafletMap.setView(bounds[0], 15);
+        } else if (bounds.length > 1) {
+          leafletMap.fitBounds(bounds, { padding: [35, 35], maxZoom: 16 });
+        }
+      }
+
+      const activePharm = allSorted.find((x) => String(x.pin) === String(selectedMapPin)) || allSorted[0];
+      if (detailEl) detailEl.innerHTML = buildPharmacyDetailCardHTML(activePharm);
+      if (allDetailsEl) allDetailsEl.innerHTML = allSorted.map((p) => buildPharmacyDetailCardHTML(p)).join("");
+      lucide.createIcons();
     }
 
-    function renderSchedule() {
-      const filterDay = document.getElementById("dayFilter").value;
-      const list = filterDay === "ALL" ? scheduleSlots : scheduleSlots.filter((x) => x.day === filterDay);
+    function renderPharmaciesList() {
+      const list = getFilteredSortedPharmacies();
+      const container = document.getElementById("pharmacyCards");
 
-      document.getElementById("scheduleCards").innerHTML = list
-        .map((s) => {
-          const isTarget = Number(liveData.activeSlotId) === s.id;
-          const flNow = isTarget ? (liveData.floor || "الطابق الاول") : "الطابق الاول";
-          const rmNow = isTarget ? (liveData.room || "107") : "107";
-          return `
-            <div class="bg-white dark:bg-slate-900 border ${isTarget ? "border-emerald-500/60" : "border-slate-200 dark:border-slate-800"} rounded-2xl p-3.5 flex items-center justify-between gap-2 shadow-sm">
-              <div class="flex flex-col items-start gap-1">
-                ${isTarget ? buildBlinkBadgeHTML(liveData.blinkStatus || "live", flNow, rmNow) : ""}
-                <span class="text-sm font-extrabold text-slate-900 dark:text-white">${s.subject}</span>
-                <span class="text-xs text-slate-600 dark:text-slate-400">${s.lecturer}</span>
-                <span class="text-[11px] text-sky-700 dark:text-sky-300 font-bold">${s.day} • ${s.time}</span>
-              </div>
-              <div class="text-left shrink-0">
-                <span class="block bg-blue-600/15 dark:bg-blue-600/20 text-blue-700 dark:text-blue-300 border border-blue-500/40 px-2.5 py-1 rounded-xl text-xs font-extrabold">
-                  قاعة ${rmNow}
-                </span>
-                <span class="block text-[10px] text-slate-500 dark:text-slate-400 mt-1">${flNow}</span>
-              </div>
-            </div>
-          `;
-        })
-        .join("");
+      if (!list.length) {
+        container.innerHTML = `<div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 text-center text-xs text-slate-500">لا توجد صيدليات مطابقة للبحث أو الفلتر.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map((p) => buildPharmacyDetailCardHTML(p)).join("");
+      lucide.createIcons();
+    }
+
+    function renderAllViews() {
+      renderPharmaciesList();
+      renderPharmacyMap();
     }
 
     function playChime() {
@@ -747,15 +1189,14 @@
       playChime();
       document.getElementById("alertBarText").textContent = text.replace(/\n+/g, " | ");
       document.getElementById("alertBar").classList.remove("hidden");
-      document.getElementById("latestAlertBox").textContent = text;
       if ("Notification" in window && Notification.permission === "granted") {
-        new Notification("إشعار المحاضرة والقاعة", { body: text, icon: LOGO_PNG_PATH });
+        new Notification("إشعار الصيدليات", { body: text, icon: window.APP_LOGO_URL || LOGO_PNG_PATH });
       }
     }
 
     async function sendTelegramMessage(text) {
-      const token = document.getElementById("tgToken").value.trim();
-      const chatId = document.getElementById("tgChatId").value.trim();
+      const token = document.getElementById("tgToken")?.value.trim();
+      const chatId = document.getElementById("tgChatId")?.value.trim();
       if (!token || !chatId) return;
       try {
         await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
@@ -766,29 +1207,40 @@
       } catch {}
     }
 
-    async function saveLiveState(shouldSendAlert, customPrefix = "") {
-      if (!repUnlocked) return;
-      const msgText = customPrefix ? buildFormattedMsg(customPrefix) : (document.getElementById("fMsg").value.trim() || buildFormattedMsg());
-      const nextCounter = shouldSendAlert ? (liveData.alertCounter || 0) + 1 : (liveData.alertCounter || 0);
+    async function savePharmacyState(shouldSendAlert) {
+      if (!currentPin || !pharmaciesMap[currentPin]) return;
 
-      liveData = {
-        activeSlotId: Number(document.getElementById("slotSelect").value),
-        blinkStatus: selectedStatus,
-        floor: selectedFloor,
-        room: document.getElementById("fRoom").value.trim() || "107",
-        section: document.getElementById("fSec").value.trim() || "A",
-        department: document.getElementById("fDept").value.trim() || "هندسة الحاسوب",
-        subject: document.getElementById("fSubj").value.trim() || "معمارية الحاسوب",
-        lecturer: document.getElementById("fLec").value.trim() || "دكتور علي أحمد",
-        startTime: document.getElementById("fTime").value || "14:00",
+      const prev = pharmaciesMap[currentPin];
+      const msgText = document.getElementById("pMsg").value.trim() || buildFormattedMsg();
+      const nextCounter = (prev.alertCounter || 0) + 1;
+
+      const parsedLat = Number(document.getElementById("pLat")?.value);
+      const parsedLng = Number(document.getElementById("pLng")?.value);
+      const fallbackCoords = getDefaultCoordsForIndex(Object.keys(pharmaciesMap).length);
+
+      const updated = {
+        ...prev,
+        pin: currentPin,
+        name: document.getElementById("pName").value.trim() || prev.name,
+        phone: document.getElementById("pPhone").value.trim() || "",
+        openTime: document.getElementById("pOpenTime").value || "08:30",
+        closeTime: document.getElementById("pCloseTime").value || "23:00",
+        note: document.getElementById("pNote").value.trim() || "",
+        status: selectedStatus,
+        openAt: document.getElementById("pOpenAt").value || "19:00",
+        nightShift: Boolean(document.getElementById("pNightShift")?.checked),
+        lat: Number.isFinite(parsedLat) ? parsedLat : (prev.lat ?? fallbackCoords.lat),
+        lng: Number.isFinite(parsedLng) ? parsedLng : (prev.lng ?? fallbackCoords.lng),
         message: msgText,
         alertCounter: nextCounter,
         updatedAt: Date.now()
       };
 
-      seenAlertCounter = nextCounter;
-      localStorage.setItem(LOCAL_KEY, JSON.stringify(liveData));
-      applyStateToUI();
+      pharmaciesMap[currentPin] = updated;
+      seenCounters[currentPin] = nextCounter;
+      selectedMapPin = currentPin;
+      persistCache();
+      renderAllViews();
 
       if (shouldSendAlert) {
         triggerLocalAlert(msgText);
@@ -797,31 +1249,14 @@
 
       if (window.fb) {
         try {
-          const ref = window.fb.doc(window.fb.db, DOC_PATH_COLLECTION, DOC_PATH_ID);
-          await window.fb.setDoc(ref, liveData, { merge: true });
-          document.getElementById("repFeedback").textContent = shouldSendAlert
-            ? "تم حفظ التحديث وإرسال الرسالة بنجاح."
-            : "تم حفظ حالة الوميض والطابق ورقم القاعة في Firebase.";
+          const ref = window.fb.doc(window.fb.db, COLLECTION_NAME, currentPin);
+          await window.fb.setDoc(ref, updated, { merge: true });
+          document.getElementById("pharmFeedback").textContent = shouldSendAlert
+            ? "تم حفظ الوميض وتحديث الخريطة وإرسال الإشعار."
+            : "تم حفظ حالة الوميض والبيانات وتحديث الخريطة.";
         } catch (err) {
-          document.getElementById("repFeedback").textContent = "تم الحفظ محلياً (تحقق من قواعد Firestore: " + err.message + ")";
+          document.getElementById("pharmFeedback").textContent = "تم الحفظ محلياً (تحقق من صلاحيات Firestore: " + err.message + ")";
         }
-      }
-    }
-
-    function send15MinAlert() {
-      saveLiveState(true, "⏱️ تنبيه قبل 15 دقيقة من البدء:");
-    }
-
-    function check15MinWindow() {
-      const tVal = document.getElementById("fTime").value;
-      if (!tVal || !tVal.includes(":")) return;
-      const [h, m] = tVal.split(":").map(Number);
-      const now = new Date();
-      const diff = (h * 60 + m) - (now.getHours() * 60 + now.getMinutes());
-      const key = `${now.toDateString()}_${tVal}_${document.getElementById("fRoom").value}`;
-      if (diff >= 0 && diff <= 15 && !notified15Keys.has(key)) {
-        notified15Keys.add(key);
-        saveLiveState(true, `⏱️ تنبيه قبل ${diff} دقيقة من البدء:`);
       }
     }
 
@@ -831,28 +1266,47 @@
       triggerLocalAlert("تم تفعيل الصوت وإشعارات المتصفح.");
     }
 
-    function copyCurrentMsg() {
-      navigator.clipboard?.writeText(document.getElementById("latestAlertBox").textContent);
-      alert("تم نسخ نص الرسالة.");
-    }
-
     function connectFirebaseRealtime() {
       if (!window.fb) return;
-      const ref = window.fb.doc(window.fb.db, DOC_PATH_COLLECTION, DOC_PATH_ID);
+      const colRef = window.fb.collection(window.fb.db, COLLECTION_NAME);
       document.getElementById("syncStatusText").textContent = "مرتبط بـ Firebase (مباشر)";
       document.getElementById("syncStatusText").className = "text-[10px] text-emerald-600 dark:text-emerald-400";
 
-      window.fb.onSnapshot(ref, (snap) => {
-        if (!snap.exists()) return;
-        const remote = snap.data();
-        liveData = { ...liveData, ...remote };
-        localStorage.setItem(LOCAL_KEY, JSON.stringify(liveData));
-        applyStateToUI();
+      window.fb.onSnapshot(colRef, (snapshot) => {
+        snapshot.docChanges().forEach((change) => {
+          const data = change.doc.data();
+          const pin = String(data?.pin || change.doc.id || "");
+          if (!pin) return;
 
-        if ((remote.alertCounter || 0) > seenAlertCounter && remote.message) {
-          seenAlertCounter = remote.alertCounter;
-          triggerLocalAlert(remote.message);
-        }
+          if (change.type === "removed") {
+            delete pharmaciesMap[pin];
+            delete seenCounters[pin];
+            if (String(selectedMapPin) === pin) {
+              selectedMapPin = Object.keys(pharmaciesMap)[0] || "";
+            }
+            if (String(currentPin) === pin) {
+              currentPin = "";
+              sessionStorage.removeItem(SESSION_PIN_KEY);
+            }
+            return;
+          }
+
+          const idx = Object.keys(pharmaciesMap).length;
+          const prevCounter = seenCounters[pin] ?? (pharmaciesMap[pin]?.alertCounter || 0);
+          pharmaciesMap[pin] = normalizePharmacyCoords({ ...data, pin }, idx);
+
+          if (!isFirstSnapshot && (data.alertCounter || 0) > prevCounter) {
+            seenCounters[pin] = data.alertCounter;
+            if (data.message) triggerLocalAlert(data.message);
+          } else {
+            seenCounters[pin] = data.alertCounter || 0;
+          }
+        });
+
+        isFirstSnapshot = false;
+        persistCache();
+        renderAllViews();
+        syncPharmacistUI();
       });
     }
   </script>
